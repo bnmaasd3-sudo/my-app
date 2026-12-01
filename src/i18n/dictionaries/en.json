@@ -131,10 +131,12 @@
     "email": "Email",
     "name": "Name (shown at the foot of reading pages)",
     "book": "Book",
+    "testOnly": "The type test only (no book)",
     "add": "Add and link",
     "adding": "One moment…",
     "linked": "Reader added and the book is open to them. They sign in with their email and a code.",
     "invited": "Reader invited. The book opens when they first sign in with their email and a code.",
+    "testInvited": "The test was sent. They sign in with their email and a code, and the test opens.",
     "noBooks": "There are no books yet. Import the book first.",
     "books": "Books",
     "chaptersCount": "Chapters: {n}",
@@ -344,6 +346,14 @@
       "body": "A book is waiting for you in {app}. Sign in with this email address and you will get a code or a link; there is no password.",
       "button": "Sign in to {app}",
       "footer": "If you were not expecting this message, you can ignore it."
+    },
+    "testInvite": {
+      "subject": "Your type test is waiting in {app}",
+      "greeting": "Hello {name},",
+      "greetingNoName": "Hello,",
+      "body": "You are invited to take the type test in {app}. Sign in with this email and a code will reach you, with no password, then the test opens.",
+      "button": "Open the test",
+      "footer": "If you were not expecting this email, ignore it."
     }
   },
   "legal": {

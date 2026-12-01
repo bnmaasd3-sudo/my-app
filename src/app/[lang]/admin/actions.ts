@@ -5,11 +5,12 @@ import { dir, hasLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { sendMail, welcomeMail, type MailResult } from "@/lib/mail";
 import { siteOrigin } from "@/lib/site";
+import { createServiceClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isValidEmail, normalizeEmail } from "@/lib/validation";
 
 export type AddReaderState = {
-  status: "idle" | "linked" | "invited" | "error";
+  status: "idle" | "linked" | "invited" | "testInvited" | "error";
   error?: "invalidEmail" | "noBook" | "generic";
   /** Whether the welcome email went out (or email is not set up). */
   mail?: MailResult;
@@ -18,24 +19,25 @@ export type AddReaderState = {
 export type ResendState = { status: "idle" | MailResult | "error" };
 
 /** The welcome email, in the language the owner is using the panel in. Never throws. */
-async function sendWelcome(email: string, name: string | null, lang: Locale): Promise<MailResult> {
+async function sendWelcome(email: string, name: string | null, lang: Locale, testOnly = false): Promise<MailResult> {
   try {
-    return await composeAndSend(email, name, lang);
+    return await composeAndSend(email, name, lang, testOnly);
   } catch {
     return "failed";
   }
 }
 
-async function composeAndSend(email: string, name: string | null, lang: Locale): Promise<MailResult> {
+async function composeAndSend(email: string, name: string | null, lang: Locale, testOnly: boolean): Promise<MailResult> {
   const dict = await getDictionary(lang);
   return sendMail(
     welcomeMail({
       to: email,
       name,
-      loginUrl: `${await siteOrigin()}/${lang}/login`,
+      // An invite for the type test alone points at the test; it asks for the sign-in first.
+      loginUrl: `${await siteOrigin()}/${lang}/${testOnly ? "test" : "login"}`,
       appName: dict.app.name,
       dir: dir(lang),
-      text: dict.email.welcome,
+      text: testOnly ? dict.email.testInvite : dict.email.welcome,
     }),
   );
 }
@@ -62,6 +64,7 @@ export async function addReader(_previous: AddReaderState, formData: FormData): 
   const book = String(formData.get("book") ?? "");
   if (!isValidEmail(email)) return { status: "error", error: "invalidEmail" };
   if (!book) return { status: "error", error: "noBook" };
+  if (book === TEST_ONLY) return inviteForTest(email, name, localeOf(formData));
 
   const { data, error } = await supabase.rpc("admin_add_reader", {
     p_email: email,
@@ -76,6 +79,28 @@ export async function addReader(_previous: AddReaderState, formData: FormData): 
   // who already has an account just finds the book in their library.
   const mail = await sendWelcome(email, name || null, localeOf(formData));
   return { status: "invited", mail };
+}
+
+/** The book choice that invites someone to the type test alone, with no book. */
+const TEST_ONLY = "test-only";
+
+/**
+ * Lets an email sign in with no book, so its owner can take the type test
+ * (the test needs a signed-in account and nothing else). Called only after
+ * ownerClient() confirmed the owner; the invites table is closed to everyone
+ * else, so the write goes through the service key.
+ */
+async function inviteForTest(email: string, name: string, lang: Locale): Promise<AddReaderState> {
+  const service = createServiceClient();
+  if (!service) return { status: "error", error: "generic" };
+  const row = { email, display_name: name || null };
+  // A name given replaces the old one; no name keeps whatever the invite had.
+  const { error } = name
+    ? await service.from("invites").upsert(row, { onConflict: "email" })
+    : await service.from("invites").upsert(row, { onConflict: "email", ignoreDuplicates: true });
+  if (error) return { status: "error", error: "generic" };
+  refresh();
+  return { status: "testInvited", mail: await sendWelcome(email, name || null, lang, true) };
 }
 
 /** Sends the welcome again to a reader or an invited email. Owner only. */
