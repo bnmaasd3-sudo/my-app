@@ -363,6 +363,7 @@ describe("owner panel", () => {
       `select public.admin_set_entitlement('${INFJ_READER}', 'esfj-reader', true)`,
       `select public.admin_revoke_device('${ESFJ_READER}', '${DEVICE_1}')`,
       `select public.admin_add_reader('new@example.com', null, 'infj-t-h-reader')`,
+      `select public.admin_invite_for_test('new@example.com', null)`,
       `select public.admin_reader_chapters('${INFJ_READER}', 'infj-t-h-reader')`,
       `select public.admin_set_chapter_override('${INFJ_READER}', 'infj-t-h-reader', 2, true)`,
     ]) {
@@ -426,6 +427,25 @@ describe("owner panel", () => {
       `select public.admin_dashboard() as data`,
     );
     expect(again.invites.map((i) => i.email)).toEqual(["waiting@example.com"]);
+  });
+
+  it("invites an email to the type test alone: it may sign in, with no book", async () => {
+    const [{ v }] = await as<{ v: string }>(
+      "authenticated",
+      OWNER,
+      `select public.admin_invite_for_test(' Tester@Example.com ', 'Omar') as v`,
+    );
+    expect(v).toBe("invited");
+    await expect(as("anon", null, `select public.admin_invite_for_test('x@example.com', null)`)).rejects.toThrow(
+      /permission denied/,
+    );
+
+    const TESTER = "00000000-0000-4000-8000-0000000000dd";
+    await db.query(`insert into auth.users (id, email) values ($1, 'tester@example.com')`, [TESTER]);
+    await expect(openChapter(TESTER, "infj-t-h-reader", 1)).rejects.toThrow("not_entitled");
+    expect(
+      await as("authenticated", OWNER, `select public.admin_invite_for_test('tester@example.com', null) as v`),
+    ).toEqual([{ v: "exists" }]);
   });
 
   it("refuses a sign-up from an email nobody invited", async () => {

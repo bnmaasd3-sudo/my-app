@@ -5,7 +5,6 @@ import { dir, hasLocale, type Locale } from "@/i18n/config";
 import { getDictionary } from "@/i18n/dictionaries";
 import { sendMail, welcomeMail, type MailResult } from "@/lib/mail";
 import { siteOrigin } from "@/lib/site";
-import { createServiceClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { isValidEmail, normalizeEmail } from "@/lib/validation";
 
@@ -14,6 +13,8 @@ export type AddReaderState = {
   error?: "invalidEmail" | "noBook" | "generic";
   /** Whether the welcome email went out (or email is not set up). */
   mail?: MailResult;
+  /** For a test-only invite: the test's address, for the owner to send on. */
+  link?: string;
 };
 
 export type ResendState = { status: "idle" | MailResult | "error" };
@@ -49,6 +50,8 @@ const localeOf = (formData: FormData): Locale => {
 
 // Every function below is also checked by the database (assert_admin), so a
 // non-owner calling these actions directly gets nothing.
+type Owner = NonNullable<Awaited<ReturnType<typeof ownerClient>>>;
+
 async function ownerClient() {
   const supabase = await createClient();
   const { data: isAdmin } = await supabase.rpc("is_admin");
@@ -64,7 +67,7 @@ export async function addReader(_previous: AddReaderState, formData: FormData): 
   const book = String(formData.get("book") ?? "");
   if (!isValidEmail(email)) return { status: "error", error: "invalidEmail" };
   if (!book) return { status: "error", error: "noBook" };
-  if (book === TEST_ONLY) return inviteForTest(email, name, localeOf(formData));
+  if (book === TEST_ONLY) return inviteForTest(supabase, email, name, localeOf(formData));
 
   const { data, error } = await supabase.rpc("admin_add_reader", {
     p_email: email,
@@ -86,21 +89,21 @@ const TEST_ONLY = "test-only";
 
 /**
  * Lets an email sign in with no book, so its owner can take the type test
- * (the test needs a signed-in account and nothing else). Called only after
- * ownerClient() confirmed the owner; the invites table is closed to everyone
- * else, so the write goes through the service key.
+ * (the test needs a signed-in account and nothing else). The database checks
+ * the owner again (admin_invite_for_test); the panel gets the test's address
+ * to send on, since the welcome email is sent only where email is set up.
  */
-async function inviteForTest(email: string, name: string, lang: Locale): Promise<AddReaderState> {
-  const service = createServiceClient();
-  if (!service) return { status: "error", error: "generic" };
-  const row = { email, display_name: name || null };
-  // A name given replaces the old one; no name keeps whatever the invite had.
-  const { error } = name
-    ? await service.from("invites").upsert(row, { onConflict: "email" })
-    : await service.from("invites").upsert(row, { onConflict: "email", ignoreDuplicates: true });
+async function inviteForTest(
+  supabase: Owner,
+  email: string,
+  name: string,
+  lang: Locale,
+): Promise<AddReaderState> {
+  const { error } = await supabase.rpc("admin_invite_for_test", { p_email: email, p_display_name: name });
   if (error) return { status: "error", error: "generic" };
   refresh();
-  return { status: "testInvited", mail: await sendWelcome(email, name || null, lang, true) };
+  const link = `${await siteOrigin()}/${lang}/test`;
+  return { status: "testInvited", link, mail: await sendWelcome(email, name || null, lang, true) };
 }
 
 /** Sends the welcome again to a reader or an invited email. Owner only. */

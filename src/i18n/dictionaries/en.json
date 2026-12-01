@@ -136,7 +136,7 @@
     "adding": "One moment…",
     "linked": "Reader added and the book is open to them. They sign in with their email and a code.",
     "invited": "Reader invited. The book opens when they first sign in with their email and a code.",
-    "testInvited": "The test was sent. They sign in with their email and a code, and the test opens.",
+    "testInvited": "Their email is now invited to the test. Send them the test link below: they sign in with their email and a code, and the test opens.",
     "noBooks": "There are no books yet. Import the book first.",
     "books": "Books",
     "chaptersCount": "Chapters: {n}",

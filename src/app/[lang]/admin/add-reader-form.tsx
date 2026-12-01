@@ -53,6 +53,11 @@ export function AddReaderForm({ books, lang, dict }: Props) {
           {state.status === "invited" && dict.invited}
           {state.status === "testInvited" && dict.testInvited}
           {state.mail && ` ${dict.mail[state.mail]}`}
+          {state.link && (
+            <span dir="ltr" className="mt-1 block select-all break-all text-foreground">
+              {state.link}
+            </span>
+          )}
           {state.status === "error" && state.error && dict.errors[state.error]}
           {books.length === 0 && state.status === "idle" && dict.noBooks}
         </p>
