@@ -29,7 +29,19 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The type test's «تكلّم» button types the taker's speech, so the test page alone may use the microphone.
+      {
+        source: "/:lang/test",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(self), geolocation=(), display-capture=()",
+          },
+        ],
+      },
+    ];
   },
 };
 

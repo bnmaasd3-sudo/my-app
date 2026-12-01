@@ -121,6 +121,23 @@
 .test-engine .trow .th{font:600 .85rem var(--code);direction:ltr;unicode-bidi:isolate;min-width:3.2em}
 .test-engine .trow.rme .th{color:var(--fg);font-weight:700}
 .test-engine .trow .cells{display:flex;flex-wrap:wrap;gap:4px 6px}
+.test-engine .qx-lab{margin:12px 0 4px;font-size:.93rem;line-height:1.7}
+.test-engine .qx-lab b{color:var(--accent)}
+.test-engine .qx-row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.test-engine .btn.qx-quick,.test-engine .btn.qx-skip{font-size:.9rem;padding:6px 12px}
+.test-engine .qxfin{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.test-engine .qxfin input{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;width:100%;box-sizing:border-box;margin:6px 0}
+.test-engine .qxfin textarea{min-height:90px;margin:6px 0}
+.test-engine .qx-md{white-space:pre-wrap;font-size:.8rem;max-height:260px;overflow:auto;direction:rtl;text-align:right;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}
+.test-engine .qx-microw{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 8px}
+.test-engine .btn.qx-mic{font-size:.9rem;padding:6px 12px}
+.test-engine .btn.qx-mic.sel{border-color:var(--accent,#0a7);font-weight:600}
+.test-engine .qx-michint{font-size:.85rem}
+.test-engine .qx-rules{border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:10px 0}
+.test-engine .qx-rules h3{margin:0 0 6px;font-size:1rem}
+.test-engine .qx-rules ol{margin:0;padding-inline-start:20px}
+.test-engine .qx-rules li{margin:4px 0;line-height:1.7}
+.test-engine .la-none{margin-top:6px}
 
 /* Buttons on the accent take the accent's own text colour. */
 .test-engine .btn.primary { color: var(--accent-foreground); }
