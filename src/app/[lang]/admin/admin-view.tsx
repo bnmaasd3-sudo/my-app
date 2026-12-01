@@ -54,6 +54,8 @@ export type TestResultRow = {
   user_id: string | null;
   status: string | null;
   name: string | null;
+  /** The attempt's number for its account (1 when the test never reopened it). */
+  attempt: string | null;
   updated_at: string;
 };
 
@@ -366,7 +368,10 @@ function TestResultsSection({
           {tests.map((row) => (
             <li key={row.key} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
               <span className="flex min-w-0 flex-col">
-                <span className="font-medium">{row.name || "-"}</span>
+                <span className="font-medium">
+                  {row.name || "-"}{" "}
+                  <span className="text-xs text-muted">{t.testAttempt.replace("{n}", row.attempt || "1")}</span>
+                </span>
                 <span dir="ltr" className="truncate text-start text-xs text-muted">
                   {(row.user_id && emails.get(row.user_id)) || row.key}
                 </span>

@@ -55,7 +55,7 @@ async function Panel({
     supabase.rpc("admin_salla"),
     supabase
       .from("test_results")
-      .select("key, user_id, status:answers->>status, name:answers->>name, updated_at")
+      .select("key, user_id, status:answers->>status, name:answers->>name, attempt:answers->>attempt, updated_at")
       .order("updated_at", { ascending: false })
       .limit(30),
   ]);

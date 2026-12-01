@@ -176,6 +176,7 @@
     "testResults": "Type test results",
     "noTestResults": "Nobody has started the test yet.",
     "openTestResults": "Open results and details",
+    "testAttempt": "attempt {n}",
     "testStatus": {
       "done": "Complete",
       "expired": "Time ran out",

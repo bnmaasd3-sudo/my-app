@@ -351,7 +351,7 @@ function laLine(la){if(!la)return "";const fnT=f=>f==null?"لم يُسأل":f===
 
 setTimeout(function qxInit(){const m=$("main");if(!m){setTimeout(qxInit,50);return;}new MutationObserver(()=>qxScan(m)).observe(m,{childList:true,subtree:true});qxScan(m);},0);
 function qxDate(st){const d=new Date(st.submittedAt||Date.now()),p2=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+" "+p2(d.getHours())+":"+p2(d.getMinutes());}
-function qxFname(st){return "ikhtibar_result_"+qxDate(st).replace(" ","_").replace(":","")+".md";} /* Latin letters: some browsers drop an Arabic file name */
+function qxFname(st){return "ikhtibar_result_"+qxDate(st).replace(" ","_").replace(":","")+"_attempt"+(st.attempt||1)+".md";} /* Latin letters: some browsers drop an Arabic file name */
 function qxCardLine(){return S.gender==="f"?"تحت كل بطاقة خانة لتعليقكِ: ما الذي يصدق عليكِ منها، وما الذي لا يصدق. تعليقكِ يعين على دقة القراءة.":"تحت كل بطاقة خانة لتعليقك: ما الذي يصدق عليك منها، وما الذي لا يصدق. تعليقك يعين على دقة القراءة.";}
 function qxValPh(){return S.gender==="f"?"تعليقكِ على هذا الوصف إن أحببتِ، اكتبيه قبل أن تختاري":"تعليقك على هذا الوصف إن أحببت، اكتبه قبل أن تختار";}
 function qxCardsMd(st){const hg=st.gender==="f"?"ها":"ه",L=[],yn=v=>v===true?"يشبهني ✓":v===false?"لا يشبهني ✗":"لم يُجب",cm=n=>"   - تعليق"+hg+": "+(n?String(n).replace(/\s*\n+\s*/g," / "):"—");
@@ -364,7 +364,7 @@ function qxCardsMd(st){const hg=st.gender==="f"?"ها":"ه",L=[],yn=v=>v===true?
   return L;}
 function qxMd(st,resTxt,code){
   const L=[],o=st.mode==="obs"&&st.br&&st.br.obs?st.br.obs:null;
-  L.push("# نتيجة اختبار النمط","","- التاريخ: "+qxDate(st));
+  L.push("# نتيجة اختبار النمط: المحاولة "+(st.attempt||1),"","- المحاولة: "+(st.attempt||1),"- التاريخ: "+qxDate(st));
   if(st.tby)L.push("- من أجرى الاختبار: "+st.tby);
   if(st.name)L.push("- الاسم: "+st.name);
   if(o)L.push("- الواصف: "+(st.gender==="f"?"أنثى":"ذكر")+"، والموصوف: "+(o.og==="f"?"أنثى":"ذكر")+(o.age?"، عمره "+o.age:""));else L.push("- الجنس: "+(st.gender==="f"?"أنثى":"ذكر")+(st.age?"، العمر "+st.age:""));
@@ -617,7 +617,7 @@ function paintResults(){
   const L=$("resList");if(!L)return;L.innerHTML="";
   if(!resultsCache.length){L.appendChild(el("div","note","لا نتائج بعد."));return;}
   resultsCache.slice().sort((a,b)=>((b.data.submittedAt||b.data.openedAt||0)-(a.data.submittedAt||a.data.openedAt||0))).forEach(d=>{const st=Object.assign(blank(),d.data),r=compute(st);
-    const it=el("div","item");it.innerHTML="<div><b>"+esc(st.name||"بلا اسم")+"</b> <span class='chip "+(st.status==="done"?"ok":st.status==="expired"?"warn":"")+"'>"+(st.status==="done"?"مكتمل":st.status==="expired"?"انتهى وقته":"جارٍ")+"</span> "+(st.trial?"<span class='chip warn'>من جهازك</span>":"")+(st.viaCode?" <span class='chip'>برمز</span>":"")+(st.path==="branch"?" <span class='chip ok'>متفرّع</span>":"")+(st.path==="typed"?" <span class='chip ok'>بكلمات النمط</span>":"")+(st.mode==="obs"?" <span class='chip'>وصف من الشاشة الأولى</span>":"")+(st.archivedFrom?" <span class='chip warn'>نتيجة سابقة (أُعيد فتح الاختبار بعدها)</span>":"")+(st.reopened&&!st.openedAt?" <span class='chip ok'>أُعيد فتحه، ينتظر أن يبدأ</span>":"")+(st.br&&st.br.obs&&st.br.obs.done?" <span class='chip ok'>"+esc((st.br.obs.title||"وصف")+": "+(st.br.obs.code||""))+"</span>":"")+(st.ill>0?" <span class='chip warn'>مؤقتة: "+(st.ill===2?"مرض شديد":"مرض أو علاج")+"</span>":"")+(st.path!=="branch"&&(st.state==="stressed"||st.state==="collapsed")?" <span class='chip warn'>"+(st.state==="collapsed"?"فترة لا يعرف نفسه فيها":"أيام ثقيلة")+"</span>":"")+"</div><div class='m'>"+(st.submittedAt?new Date(st.submittedAt).toLocaleString("ar-SA"):st.openedAt?new Date(st.openedAt).toLocaleString("ar-SA"):"")+" · "+(st.gender==="f"?"أنثى":"ذكر")+(st.age?" · "+st.age+" سنة":"")+" · نسخة "+esc(st.version||"—")+" · الأجوبة: "+(st.answers||[]).map((a,i)=>tAsked(st,i)?(a==null?"—":K[a]):"").filter(x=>x!=="").join(" ")+(r.code?" · <span class='code'>"+r.code+"</span> (الجزم "+(r.sure||r.strength)+")":"")+"</div>";
+    const it=el("div","item");it.innerHTML="<div><b>"+esc(st.name||"بلا اسم")+"</b> <span class='chip' data-att='"+(st.attempt||1)+"'>المحاولة "+(st.attempt||1)+"</span> <span class='chip "+(st.status==="done"?"ok":st.status==="expired"?"warn":"")+"'>"+(st.status==="done"?"مكتمل":st.status==="expired"?"انتهى وقته":"جارٍ")+"</span> "+(st.trial?"<span class='chip warn'>من جهازك</span>":"")+(st.viaCode?" <span class='chip'>برمز</span>":"")+(st.path==="branch"?" <span class='chip ok'>متفرّع</span>":"")+(st.path==="typed"?" <span class='chip ok'>بكلمات النمط</span>":"")+(st.mode==="obs"?" <span class='chip'>وصف من الشاشة الأولى</span>":"")+(st.archivedFrom?" <span class='chip warn'>نتيجة سابقة (أُعيد فتح الاختبار بعدها)</span>":"")+(st.reopened&&!st.openedAt?" <span class='chip ok'>أُعيد فتحه، ينتظر أن يبدأ</span>":"")+(st.br&&st.br.obs&&st.br.obs.done?" <span class='chip ok'>"+esc((st.br.obs.title||"وصف")+": "+(st.br.obs.code||""))+"</span>":"")+(st.ill>0?" <span class='chip warn'>مؤقتة: "+(st.ill===2?"مرض شديد":"مرض أو علاج")+"</span>":"")+(st.path!=="branch"&&(st.state==="stressed"||st.state==="collapsed")?" <span class='chip warn'>"+(st.state==="collapsed"?"فترة لا يعرف نفسه فيها":"أيام ثقيلة")+"</span>":"")+"</div><div class='m'>"+(st.submittedAt?new Date(st.submittedAt).toLocaleString("ar-SA"):st.openedAt?new Date(st.openedAt).toLocaleString("ar-SA"):"")+" · "+(st.gender==="f"?"أنثى":"ذكر")+(st.age?" · "+st.age+" سنة":"")+" · نسخة "+esc(st.version||"—")+" · الأجوبة: "+(st.answers||[]).map((a,i)=>tAsked(st,i)?(a==null?"—":K[a]):"").filter(x=>x!=="").join(" ")+(r.code?" · <span class='code'>"+r.code+"</span> (الجزم "+(r.sure||r.strength)+")":"")+"</div>";
     it.onclick=()=>showDetail(st,st.name||d.id,d.id);L.appendChild(it);});
 }
 function reopenable(id,st){return !!(db&&isOwner&&id&&!/^(trial_|code_)/.test(id)&&id.indexOf("__old_")<0&&!st.archivedFrom);}
@@ -627,13 +627,13 @@ function addReopen(d,st,id){if(!reopenable(id,st))return;const box=el("div","car
   if(!started){box.appendChild(el("p","note","هذا الشخص لم يبدأ الاختبار بعد، فلا شيء يُعاد فتحه؛ يفتح الرابط فيبدأ."));d.appendChild(box);return;}
   const b=el("button","btn","أعد فتح الاختبار لهذا الشخص");b.type="button";b.dataset.act="reopen";
   const msg=el("p","note","");
-  b.onclick=()=>{b.remove();box.appendChild(el("p",null,"سيُحفظ جوابه الحالي في القائمة نتيجةً سابقة بالاسم نفسه، وتُمسح محاولته من سجله، فيبدأ من جديد حين يفتح الرابط مرة أخرى (وإن كانت صفحته مفتوحة فليُحدّثها). أأعيد الفتح؟"));
+  b.onclick=()=>{b.remove();box.appendChild(el("p",null,"سيُحفظ جوابه الحالي في القائمة نتيجةً سابقة بالاسم نفسه ورقم «المحاولة "+(st.attempt||1)+"»، وتُفتح له «المحاولة "+((st.attempt||1)+1)+"»، وتُمسح محاولته من سجله، فيبدأ من جديد حين يفتح الرابط مرة أخرى (وإن كانت صفحته مفتوحة فليُحدّثها). أأعيد الفتح؟"));
     const yes=el("button","btn primary","نعم، أعد الفتح");yes.type="button";yes.dataset.act="reopen-yes";const no=el("button","btn","لا");no.type="button";
     no.onclick=()=>{d.querySelector("#reopenBox")&&d.querySelector("#reopenBox").remove();addReopen(d,st,id);};
     yes.onclick=async()=>{yes.disabled=true;no.disabled=true;msg.textContent="جارٍ الحفظ…";
       const old=id+"__old_"+(st.openedAt||st.submittedAt||Date.now());
-      try{await db.doc("results/"+old).set(Object.assign(JSON.parse(JSON.stringify(st)),{archivedFrom:id,archivedAt:Date.now()}));}catch(e){msg.textContent="لم تُحفظ النسخة السابقة، فلم أُعد الفتح. جرّب مرة أخرى.";yes.disabled=false;no.disabled=false;return;}
-      try{await db.doc("results/"+id).set(Object.assign(blank(),{name:st.name||"",gender:st.gender||null,age:st.age||null,path:PATH_SETTING,reopened:1,reopenedAt:Date.now(),previous:old}));}
+      try{await db.doc("results/"+old).set(Object.assign(JSON.parse(JSON.stringify(st)),{archivedFrom:id,archivedAt:Date.now(),attempt:st.attempt||1}));}catch(e){msg.textContent="لم تُحفظ النسخة السابقة، فلم أُعد الفتح. جرّب مرة أخرى.";yes.disabled=false;no.disabled=false;return;}
+      try{await db.doc("results/"+id).set(Object.assign(blank(),{name:st.name||"",gender:st.gender||null,age:st.age||null,path:PATH_SETTING,reopened:1,reopenedAt:Date.now(),previous:old,attempt:(st.attempt||1)+1}));}
       catch(e){msg.textContent="حُفظت النسخة السابقة لكن لم يُمسح سجله؛ جرّب مرة أخرى.";yes.disabled=false;no.disabled=false;return;}
       msg.textContent="تم. قل له أن يفتح الرابط مرة أخرى (أو يُحدّث الصفحة)؛ يجد اسمه وجنسه وعمره محفوظة، ويبدأ بالمسار المعتمد الآن.";yes.remove();no.remove();};
     box.appendChild(yes);box.appendChild(no);};
@@ -641,8 +641,8 @@ function addReopen(d,st,id){if(!reopenable(id,st))return;const box=el("div","car
 function showDetail(st,title,id){showDetail0(st,title);const d=$("detail");if(d){addReopen(d,st,id);qxOwnerMd(d,st);}}
 function showDetail0(st,title){
   const d=$("detail");if(!d)return;const r=compute(st);
-  if(st.br&&(st.path==="branch"||st.mode==="obs")){d.innerHTML="<div class='card'><h3>قراءة: "+esc(title)+"</h3><p class='note'>"+(st.gender==="f"?"أنثى":"ذكر")+(st.age?"، "+st.age+" سنة":"")+"</p></div>"+brDetail(st)+"<details class='sec'><summary>رمز هذه النتيجة</summary><div class='codebox'>"+esc(resultCode(st))+"</div></details>";d.scrollIntoView({behavior:"smooth"});return;}
-  let h="<div class='card'><h3>قراءة: "+esc(title)+"</h3>";
+  if(st.br&&(st.path==="branch"||st.mode==="obs")){d.innerHTML="<div class='card'><h3>قراءة: "+esc(title)+" (المحاولة "+(st.attempt||1)+")</h3><p class='note'>"+(st.gender==="f"?"أنثى":"ذكر")+(st.age?"، "+st.age+" سنة":"")+"</p></div>"+brDetail(st)+"<details class='sec'><summary>رمز هذه النتيجة</summary><div class='codebox'>"+esc(resultCode(st))+"</div></details>";d.scrollIntoView({behavior:"smooth"});return;}
+  let h="<div class='card'><h3>قراءة: "+esc(title)+" (المحاولة "+(st.attempt||1)+")</h3>";
   h+="<div class='big'>"+(r.code||"غير مكتمل")+"</div>"+lettersBlock(r,st)+"<div class='row'><span class='chip "+(r.sure?(r.sure==="عالية"?"ok":r.sure==="متوسطة"?"warn":"bad"):(r.strength==="قوية"?"ok":r.strength==="مرجّحة"?"warn":"bad"))+"'>"+(r.sure?"درجة الجزم: "+r.sure:r.strength)+"</span>"+((r.leaned&&r.leaned.length)?"<span class='chip bad'>رُجّح بلا حسم: "+r.leaned.map(x=>esc(LET[x.x])).join("، ")+"</span>":"")+((r.la&&r.la.k)?"<span class='chip "+(r.la.k==="confirm"?"ok":r.la.k==="switch"?"warn":r.la.k==="down"?"bad":"")+"' title='"+esc(laLine(r.la))+"'>فحص الشبيه: "+(r.la.k==="switch"?"حُوّل من "+r.la.R:r.la.k==="confirm"?"ثبت":r.la.k==="down"?"لم يوافق":"بلا أثر")+"</span>":""); /* v32 */
   if(r.type)h+="<span class='chip'>"+SOC[r.type]+"، كوادرا "+QUADRA[r.type]+"</span><span class='chip'>"+FN[STACK[r.type][0]]+" "+STACK[r.type][0]+" ثم "+FN[STACK[r.type][1]]+" "+STACK[r.type][1]+"</span>";
   h+="<span class='chip'>"+(st.gender==="f"?"أنثى":"ذكر")+(st.age?"، "+st.age+" سنة":"")+"</span></div>";
