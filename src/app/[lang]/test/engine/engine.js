@@ -102,13 +102,31 @@ function compute(st){
     const cand=Object.keys(cc),win=cand.filter(k=>cc[k].ok>=2&&cc[k].bad===0);
     if(win.length===1&&cand.every(k=>k===win[0]||cc[k].bad>0)){if(L.coat&&L.coat!==win[0])r.flips.push(DIMNAME.coat+": "+L.coat+" ← "+win[0]);L.coat=win[0];weak.coat=false;r.unresolved=r.unresolved.filter(x=>x!=="coat");r.checks.push(["ok","حسمت بطاقات المعطف: أقرّ ببطاقتي "+COAT[win[0]]+"."]);}}
   if(st.path==="typed")typedMerge(st,r,L,weak,why);
+  r.leaned=[];
+  if((st.lean||st.status==="done")&&st.path!=="branch"&&st.mode!=="obs"&&!(L.e&&L.n&&L.f&&L.j)){ /* v31 (his word 2026-11-29: the test must name one type, then its degree of certainty): a letter no question settled is leaned from all its evidence; it stays faint and lowers the certainty */
+    const PR={e:["E","I"],n:["N","S"],f:["F","T"],j:["J","P"]},QI={e:0,n:1,f:2,j:3},a2s=st.answers2||[];
+    ["e","n","f","j"].forEach(d=>{if(L[d])return;const x0=PR[d][0],x1=PR[d][1],sc={};sc[x0]=0;sc[x1]=0;const add=(x,w)=>{if(x&&(x in sc))sc[x]+=w;};
+      const qi=QI[d],a=st.answers[qi],b=a2s[qi],main=(a!=null&&tAsked(st,qi))?KEY[qi][a]:null;
+      if(main){if(b!=null&&KEY[qi][b]!==main){add(main,1);add(KEY[qi][b],1);}else add(main,WEAK_OPT[qi]&&WEAK_OPT[qi].includes(a)?1:2);} /* the question itself: 2, or 1 for each of two picks that differ, or 1 for an option that does not settle alone */
+      (fdim[d]||[]).forEach(x=>add(x,2)); /* each settling answer: 2 */
+      const t7=q=>{if(q==null||!tAsked(st,6))return null;const t=KEY[6][q];return d==="n"?t[0]:(d==="f"&&t[0]==="N")?t[1]:(d==="j"&&t[0]==="S")?t[1]:null;};
+      add(t7(st.answers[6]),1);add(t7(a2s[6]),1); /* the seventh (temperament): 1 for each pick */
+      (st.cardSets||[]).filter(Boolean).forEach(set=>{const own=set.type?set.type[qi]:null;if(!own)return;set.cards.forEach(c=>{if(c.dim!==d)return;const v=st.cards[c.id];if(v===true)add(own,1);else if(v===false)add(own===x0?x1:x0,1);});}); /* the cards of that letter: 1 for each accepted, 1 to the other letter for each rejected */
+      let pick=sc[x0]>sc[x1]?x0:sc[x1]>sc[x0]?x1:null;
+      if(!pick)pick=t7(st.answers[6])||main||((fdim[d]||[]).slice(-1)[0]||null); /* a tie: the seventh's first pick, then the question's first pick, then the last settling answer */
+      if(!pick||!(pick in sc))return;
+      L[d]=pick;weak[d]=true;r.leaned.push({d:d,x:pick,m:Math.abs(sc[x0]-sc[x1])});(why[d]=why[d]||[]).push("رُجّح "+LET[pick]+" بلا حسم ("+sc[x0]+" لـ"+x0+" مقابل "+sc[x1]+" لـ"+x1+")");});
+  }
+  if(st.la&&st.la.sw&&st.path!=="branch"&&st.mode!=="obs"){const W=st.la.sw;["e","n","f","j"].forEach((d,i)=>{if(L[d]!==W[i]){L[d]=W[i];weak[d]=false;r.leaned=(r.leaned||[]).filter(x=>x.d!==d);(why[d]=why[d]||[]).push("حُوّل إلى "+LET[W[i]]+" بسؤالي الضغط والأيام العادية");}});} /* v32 */
   if(L.e&&L.n&&L.f&&L.j)r.type=L.e+L.n+L.f+L.j;
   r.at=L.at||null;r.coat=L.coat||null;
   r.code=r.type?r.type+"-"+(r.at||"·")+"-"+(r.coat||"·"):null;
   r.weakList=["e","n","f","j","at","coat"].filter(d=>weak[d]);
   const issues=r.weakList.length;
   r.strength=issues===0?"قوية":issues===1?"مرجّحة":"تحتاج إعادة";
+  {const fl=["e","n","f","j"].filter(d=>weak[d]).length,thin=r.leaned.some(x=>x.m<2);r.sure=fl===0?((weak.at||weak.coat)?"متوسطة":"عالية"):(fl===1&&!thin)?"متوسطة":"منخفضة";} /* v31: the degree of certainty is that of the type: no faint letter = high (medium when only stability or the coat is faint), one faint letter not leaned on a thin margin = medium, else low */
   r.issues=issues;
+  if(st.la&&st.la.sure&&st.path!=="branch"&&st.mode!=="obs")r.sure=st.la.sure;r.la=st.la||null; /* v32 */
   return r;
 }
 function refineFollow(st){ /* follow-ups still worth asking for every faint letter, at most six */
@@ -215,6 +233,181 @@ function startTimer(){
   tick();timerId=setInterval(tick,1000);
 }
 function expire(){if(S.status==="done")return;S.status="expired";S.submittedAt=Date.now();persist();render();}
+/* ===================== v28 (his order 2026-11-29): the note, passing a question, the taker's comment, the result as a file ===================== */
+const QXK=DATA["QXK"];
+function qxObs(){return S&&S.mode==="obs"&&S.br&&S.br.obs?S.br.obs:null;}
+function qxStr(k){const o=qxObs(),f=S&&S.gender==="f",he=o?(o.og==="f"?"ها":"ه"):"";
+  switch(k){
+    case "lab":return o?(f?"<b>اكتبي ما خطر لكِ.</b> ماذا تذكّرتِ من"+he+" وأنتِ تقرئين السؤال؟ وماذا رأيتِ من"+he+" وأنتِ تقرئين الخيارات؟ كلما طالت جملتكِ وذكرتِ مواقف رأيتِها من"+he+"، زادت دقة النتيجة. ويمكنكِ أن تتكلمي بزر «تكلّمي».":"<b>اكتب ما خطر لك.</b> ماذا تذكّرت من"+he+" وأنت تقرأ السؤال؟ وماذا رأيت من"+he+" وأنت تقرأ الخيارات؟ كلما طالت جملتك وذكرت مواقف رأيتها من"+he+"، زادت دقة النتيجة. ويمكنك أن تتكلم بزر «تكلّم».")
+                     :(f?"<b>اكتبي ما خطر لكِ.</b> ما الذي دار في نفسكِ وأنتِ تقرئين السؤال؟ ثم ما الذي خطر لكِ وأنتِ تقرئين الخيارات؟ كلما طالت جملتكِ وطال كلامكِ عما تعلّق بكِ، زادت دقة النتيجة. ويمكنكِ أن تتكلمي بزر «تكلّمي».":"<b>اكتب ما خطر لك.</b> ما الذي دار في نفسك وأنت تقرأ السؤال؟ ثم ما الذي خطر لك وأنت تقرأ الخيارات؟ كلما طالت جملتك وطال كلامك عما تعلّق بك، زادت دقة النتيجة. ويمكنك أن تتكلم بزر «تكلّم».");
+    case "lab_follow":return qxStr("lab");
+    case "ph":return o?"عند قراءة السؤال تذكّرت…\nوعند قراءة الخيارات…":"عند قراءة السؤال خطر لي…\nوعند قراءة الخيارات…";
+    case "full":return o?"يشبه"+he+" تماماً":"يوافقني تماماً";
+    case "skip":return "التالي دون اختيار";
+  }return "";}
+function qxPicks(opts){return [...opts.children].map((x,i)=>x.classList.contains("sel")?i:-1).filter(i=>i>=0);}
+function qxEntry(c,picks,abst,sk,note){const qt=c.querySelector(".qtext"),ta=c.querySelector("textarea"),sp=c.querySelector(".step");
+  return {id:c.dataset.qid||(ta&&ta.id)||("h"+hashStr(qt?qt.textContent:"")),st:sp?sp.textContent.trim().slice(0,80):"",q:(qt?qt.textContent:"").trim().slice(0,1500),
+    o:[...c.querySelectorAll(".opts .opt .t")].map(x=>x.textContent.trim().slice(0,300)),p:picks,ab:abst?1:0,sk:sk?1:0,n:String(note||"").trim().slice(0,1500),t:Date.now()};}
+function qxPush(e){S.qlog=S.qlog||[];const p=S.qlog.findIndex(x=>x.id===e.id);if(p>=0)S.qlog.length=p;S.qlog.push(e);} /* answering a question again (after «رجوع») drops what came after it */
+function qxEnhance(c){
+  if(c.dataset.qxd)return;c.dataset.qxd="1";
+  const opts=c.querySelector(".opts"),qt=c.querySelector(".qtext");if(!opts||!qt)return;
+  const ta=c.querySelector("textarea"),ab=c.querySelector("button[data-abst]"),next=[...c.querySelectorAll("button.btn.primary")].pop()||null;
+  if(ta){const lab=el("p","qx-lab",qxStr(c.dataset.qxf?"lab_follow":"lab"));ta.parentNode.insertBefore(lab,ta);ta.placeholder=qxStr("ph");}
+  if(c.dataset.qxf||!next)return; /* the refining questions answer on the tap */
+  let sk=false;
+  next.addEventListener("click",()=>{const p=qxPicks(opts),a=!!(ab&&ab.classList.contains("sel"));if(!p.length&&!a)return;try{qxPush(qxEntry(c,p,a,sk,ta?ta.value:""));}catch(e){}},true);
+  const row=el("div","qx-row");let qb=null,sb=null;
+  if(ta){qb=el("button","btn qx-quick");qb.type="button";qb.style.display="none";row.appendChild(qb);
+    qb.onclick=()=>{const line="الخيار "+qb.dataset.l+" "+qxStr("full")+".";const v=ta.value.trim();if(v.indexOf(line)<0)ta.value=v?v+"\n"+line:line;ta.focus();};}
+  if(ab&&ta){sb=el("button","btn qx-skip",qxStr("skip"));sb.type="button";sb.onclick=()=>{sk=true;if(!ab.classList.contains("sel"))ab.click();next.disabled=false;next.click();};row.appendChild(sb);}
+  const sync=()=>{const p=qxPicks(opts),a=!!(ab&&ab.classList.contains("sel"));
+    if(qb){if(p.length===1){const L=((opts.children[p[0]].querySelector(".k")||{}).textContent||QXK[p[0]]).trim();qb.dataset.l=L;qb.textContent="«"+L+"» "+qxStr("full");qb.style.display="";}else qb.style.display="none";}
+    if(sb)sb.style.display=(!p.length&&!a)?"":"none";};
+  opts.addEventListener("click",()=>setTimeout(sync,0));if(ab)ab.addEventListener("click",()=>setTimeout(sync,0));sync();
+  if(row.children.length)(ta||opts).insertAdjacentElement("afterend",row);
+}
+function qxScan(m){try{m.querySelectorAll(".card:not([data-qxd])").forEach(qxEnhance);}catch(e){}try{m.querySelectorAll("textarea:not([data-mic])").forEach(qxMic);}catch(e){}}
+/* ===================== v32 (his order 2026-12-01): voice, accuracy rules, the look-alike round under stress ===================== */
+function g32(o){return S&&S.gender==="f"?o.f:o.m;}
+const MIC=DATA["MIC"];
+function qxMic(ta){
+  if(!ta||ta.dataset.mic)return;ta.dataset.mic="1";
+  try{if(isOwner&&!S.trial)return;}catch(e){}
+  const row=el("div","qx-microw"),b=el("button","btn qx-mic",g32(MIC.on)),h=el("span","note qx-michint","");b.type="button";b.dataset.mic="1";
+  row.appendChild(b);row.appendChild(h);ta.insertAdjacentElement("afterend",row);
+  let rec=null,base="",fin="";
+  const show=it=>{ta.value=(base?base+"\n":"")+fin+(it?(fin?" ":"")+it:"");};
+  b.onclick=()=>{
+    if(rec){try{rec.stop();}catch(e){}return;}
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){h.textContent=g32(MIC.kb);ta.focus();return;}
+    try{rec=new SR();}catch(e){rec=null;h.textContent=g32(MIC.kb);ta.focus();return;}
+    rec.lang="ar-SA";rec.continuous=true;rec.interimResults=true;base=ta.value.trim();fin="";let heard=false;
+    rec.onresult=ev=>{let f2="",it="";for(let i=0;i<ev.results.length;i++){const x=(ev.results[i][0]||{}).transcript||"";if(ev.results[i].isFinal)f2+=(f2?" ":"")+x.trim();else it+=x;}fin=f2;heard=true;show(it.trim());};
+    rec.onerror=ev=>{const e=ev&&ev.error;h.textContent=(e==="not-allowed"||e==="service-not-allowed"||e==="audio-capture"||e==="network")?g32(MIC.kb):e==="no-speech"?g32(MIC.none):"";};
+    rec.onend=()=>{rec=null;b.textContent=g32(MIC.on);b.classList.remove("sel");show("");if(heard&&h.textContent===g32(MIC.listen))h.textContent="";};
+    try{rec.start();b.textContent=g32(MIC.off);b.classList.add("sel");h.textContent=g32(MIC.listen);}catch(e){rec=null;h.textContent=g32(MIC.kb);ta.focus();}
+  };
+}
+const QX_RULES=DATA["QX_RULES"];
+function qxRules(){const b=el("div","qx-rules");b.dataset.rules="1";b.innerHTML="<h3>"+g32(QX_RULES.t)+"</h3><ol>"+QX_RULES.l.map(x=>"<li>"+esc(g32(x))+"</li>").join("")+"</ol>";return b;}
+
+/* the look-alike round: candidates from table 02 (who comes out as this result), the collapse picture of each, then the ordinary days */
+const LA_ERR=DATA["LA_ERR"];
+const LA_INFOF=DATA["LA_INFOF"];
+function laInf(t){return STACK[t]?LA_INFOF[STACK[t][0]]:null;}
+function laCands(R){if(!R||!LA_ERR[R])return [];const sc={};
+  Object.keys(LA_ERR).forEach((X,ix)=>{if(X===R)return;const e=LA_ERR[X];let v=0;if(e.T.indexOf(R)>=0)v+=2;if(e.g.indexOf(R)>=0)v+=1;if(e.A.indexOf(R)>=0)v+=0.5;if(v>0)sc[X]=v-ix/1000;});
+  return Object.keys(sc).sort((a,b)=>sc[b]-sc[a]).slice(0,3);}
+const LA_COL=DATA["LA_COL"];
+const LA_POR=DATA["LA_POR"];
+const LA_T=DATA["LA_T"];
+function laWhy(st,r){const d=daysInfo(st.days);return (d.state!=="normal"||d.ill)?"s":(r&&r.at==="T")?"t":null;}
+function laNeed(){try{if(S.mode==="obs"||S.path==="branch"||S.la||S.status==="done")return false;const r=compute(S);if(!r.type||!laWhy(S,r))return false;return laCands(r.type).length>0;}catch(e){return false;}}
+function laPlan(r){const C=laCands(r.type),all=[r.type].concat(C),fns=[];all.forEach(t=>{const f=laInf(t);if(f&&fns.indexOf(f)<0)fns.push(f);});return {C:C,all:all,fns:fns};}
+function laRot(a){const n=a.length;if(!n)return a;const k=Math.abs((S.openedAt||0)>>>3)%n;return a.slice(k).concat(a.slice(0,k));}
+function laRender(m){
+  const r=compute(S),P=laPlan(r),A=S.laA=S.laA||{},why=laWhy(S,r)||"s";
+  const two=P.fns.length>1,step=(two&&!("q1" in A))?1:2;
+  const c=el("div","card");c.dataset.qxf="1";c.dataset.qid="la:"+step;c.dataset.la=String(step);
+  c.appendChild(el("div","step",g32(LA_T.step)+" ("+(two?step:1)+" من "+(two?2:1)+")"));
+  if(step===1||!two)c.appendChild(el("p","note",esc(g32(why==="s"?LA_T.intro_s:LA_T.intro_t))));
+  c.appendChild(el("div","qtext",esc(g32(step===1?LA_T.q1:(why==="s"?LA_T.q2_s:LA_T.q2_t)))));
+  const items=laRot(step===1?P.fns.map(f=>({k:f,t:g32(LA_COL[f])})):P.all.map(t=>({k:t,t:LA_POR[t]})));
+  const opts=el("div","opts");let pick=null;
+  const next=el("button","btn primary",T("next"));next.type="button";next.disabled=true;
+  const none=el("button","btn abst la-none",g32(LA_T.none));none.type="button";none.dataset.abst="1";
+  const paint=()=>{[...opts.children].forEach((x,j)=>x.classList.toggle("sel",j===pick));none.classList.toggle("sel",pick===-1);next.disabled=pick===null;};
+  items.forEach((o,oi)=>{const b=el("button","opt");b.type="button";b.innerHTML="<span class='k'>"+K[oi]+"</span><span class='t'>"+esc(o.t)+"</span>";b.onclick=()=>{pick=pick===oi?null:oi;paint();};opts.appendChild(b);});
+  none.onclick=()=>{pick=pick===-1?null:-1;paint();};
+  c.appendChild(opts);c.appendChild(none);
+  if(step===1)c.appendChild(el("p","note",esc(g32(LA_T.q1h))));
+  const ta=el("textarea");ta.id="lanote"+step;ta.value=(S.laN&&S.laN[step])||"";c.appendChild(ta);
+  next.onclick=()=>{if(pick===null)return;const nt=ta.value.trim().slice(0,1500);S.laN=S.laN||{};if(nt)S.laN[step]=nt;else delete S.laN[step];
+    try{qxPush(qxEntry(c,pick>=0?[pick]:[],pick<0,false,nt));}catch(e){}
+    A["q"+step]=pick>=0?items[pick].k:-1;if(!two)A.q1=null;
+    if(step===1){persist();render();window.scrollTo({top:0});return;}
+    S.la=laDecide(r,P,A,why);persist();finish0();};
+  c.appendChild(next);m.appendChild(c);
+}
+function laDecide(r,P,A,why){ /* his method 2026-11-30: the collapse picture first, then the ordinary days; one type, and its certainty */
+  const R=r.type,lv=["منخفضة","متوسطة","عالية"],cur=Math.max(0,lv.indexOf(r.sure)),up=Math.min((r.leaned&&r.leaned.length)?1:2,cur+1),dn=Math.max(0,cur-1);
+  const c1=(A.q1===null||A.q1===undefined)?(P.fns.length>1?null:P.all.slice()):A.q1===-1?null:P.all.filter(t=>laInf(t)===A.q1);
+  const c2=(A.q2&&A.q2!==-1)?A.q2:null,weakD=d=>!!(r.weak&&r.weak[d]);
+  let k="keep",sw=null,sure=r.sure;
+  if(c1&&c2){
+    if(c2===R)(c1.indexOf(R)>=0)?(k="confirm",sure=lv[up]):(k="down",sure=lv[dn]);
+    else if(c1.indexOf(c2)>=0){const D=["e","n","f","j"].filter((d,i)=>R[i]!==c2[i]);if(c1.indexOf(R)<0||D.every(weakD)){k="switch";sw=c2;sure="متوسطة";}else{k="down";sure=lv[dn];}}
+    else{k="down";sure=lv[dn];}}
+  else if(c1){if(c1.indexOf(R)<0){k="down";sure=lv[dn];}}
+  else if(c2){if(c2!==R){k="down";sure=lv[dn];}}
+  return {v:32,R:R,why:why,c:P.C,f:A.q1===undefined?null:A.q1,p:A.q2===undefined?null:A.q2,k:k,sw:sw,sure:sure};}
+function laNote(la){return la&&la.k&&la.k!=="keep"?g32(LA_T[la.k]):"";}
+function laLine(la){if(!la)return "";const fnT=f=>f==null?"لم يُسأل":f===-1?"لا يشبهه شيء":(P2=>P2.length?P2.join(" و"):f)([la.R].concat(la.c||[]).filter(t=>laInf(t)===f));
+  const res=la.k==="switch"?"حُوّل من "+la.R+" إلى "+la.sw:la.k==="confirm"?"ثبت "+la.R:la.k==="down"?"لم يوافق، فبقي "+la.R+" ونزل الجزم":"بقي "+la.R;
+  return "فحص الشبيه تحت "+(la.why==="t"?"القلق":"الضغط")+": المرشحون من الجدول 02: "+(la.c||[]).join("، ")+". صورة الانهيار: "+fnT(la.f)+". الأيام العادية: "+(la.p==null?"لم يُسأل":la.p===-1?"لا يشبهه شيء":la.p)+". الحكم: "+res+"، والجزم "+la.sure+".";}
+
+setTimeout(function qxInit(){const m=$("main");if(!m){setTimeout(qxInit,50);return;}new MutationObserver(()=>qxScan(m)).observe(m,{childList:true,subtree:true});qxScan(m);},0);
+function qxDate(st){const d=new Date(st.submittedAt||Date.now()),p2=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+" "+p2(d.getHours())+":"+p2(d.getMinutes());}
+function qxFname(st){return "ikhtibar_result_"+qxDate(st).replace(" ","_").replace(":","")+".md";} /* Latin letters: some browsers drop an Arabic file name */
+function qxCardLine(){return S.gender==="f"?"تحت كل بطاقة خانة لتعليقكِ: ما الذي يصدق عليكِ منها، وما الذي لا يصدق. تعليقكِ يعين على دقة القراءة.":"تحت كل بطاقة خانة لتعليقك: ما الذي يصدق عليك منها، وما الذي لا يصدق. تعليقك يعين على دقة القراءة.";}
+function qxValPh(){return S.gender==="f"?"تعليقكِ على هذا الوصف إن أحببتِ، اكتبيه قبل أن تختاري":"تعليقك على هذا الوصف إن أحببت، اكتبه قبل أن تختار";}
+function qxCardsMd(st){const hg=st.gender==="f"?"ها":"ه",L=[],yn=v=>v===true?"يشبهني ✓":v===false?"لا يشبهني ✗":"لم يُجب",cm=n=>"   - تعليق"+hg+": "+(n?String(n).replace(/\s*\n+\s*/g," / "):"—");
+  (st.cardSets||[]).filter(Boolean).forEach(s=>{L.push("### "+(s.round===2?"الجولة الثانية":"الجولة الأولى")+(s.type?" ("+[s.type,s.at,s.coat].filter(Boolean).join("-")+")":""),"");
+    (s.cards||[]).forEach((x,i)=>L.push((i+1)+". "+(x.t||cardTextFor(s.type,s.at,s.coat,st.gender||"m",s.round,s.coat2,x.id)||""),"   - جواب"+hg+": "+yn((st.cards||{})[x.id]),cm((st.cardNotes||{})[x.id]),""));});
+  const b=st.br;
+  if(b&&b.cardList&&b.cardList.length){L.push("### بطاقات المسار المتفرّع","");b.cardList.forEach((x,i)=>L.push((i+1)+". "+(x.t||""),"   - جواب"+hg+": "+yn((b.cards||{})[x.id]),cm((b.cardNotes||{})[x.id]),""));}
+  const o=b&&b.obs,he=o&&o.og==="f"?"ها":"ه";
+  if(o&&o.val)["now","then"].forEach(k=>{if(!o.val[k])return;const v=(o.valLog||{})[k]||{};L.push("### "+(k==="then"?"وصف"+he+" في صغر"+he:"وصف"+he+" الآن"),"");if(v.t)L.push(v.t,"");L.push("- الجواب: "+({yes:"نعم",partly:"إلى حد ما",no:"لا"}[o.val[k]]||o.val[k]),"- التعليق: "+(v.n?v.n.replace(/\s*\n+\s*/g," / "):"—"),"");});
+  return L;}
+function qxMd(st,resTxt,code){
+  const L=[],o=st.mode==="obs"&&st.br&&st.br.obs?st.br.obs:null;
+  L.push("# نتيجة اختبار النمط","","- التاريخ: "+qxDate(st));
+  if(st.tby)L.push("- من أجرى الاختبار: "+st.tby);
+  if(st.name)L.push("- الاسم: "+st.name);
+  if(o)L.push("- الواصف: "+(st.gender==="f"?"أنثى":"ذكر")+"، والموصوف: "+(o.og==="f"?"أنثى":"ذكر")+(o.age?"، عمره "+o.age:""));else L.push("- الجنس: "+(st.gender==="f"?"أنثى":"ذكر")+(st.age?"، العمر "+st.age:""));
+  L.push("- نوع الاختبار: "+(o?(o.kid?"وصف طفل":"وصف زوج أو صديق"):st.path==="branch"?"المسار المتفرّع":st.path==="typed"?"المسار بكلمات النمط":"المسار الأساسي"));
+  L.push("","## النتيجة","");
+  try{if(!o&&st.path!=="branch"){const r=compute(st);if(r.type)L.push("- النمط: "+r.code+"، ودرجة الجزم: "+r.sure+((r.leaned&&r.leaned.length)?" (رُجّح "+r.leaned.map(x=>LET[x.x]).join(" و")+" ولم يُحسم)":""),"");if(r.type&&r.la)L.push("- "+laLine(r.la),"");}}catch(e){} /* v31, v32 */
+  L.push(String(resTxt||"غير مكتملة").replace(/\n{3,}/g,"\n\n"),"");
+  L.push("## تعليق من أجرى الاختبار","",st.tcm||"لم يكتب تعليقاً.","");
+  L.push("## الأسئلة والأجوبة","");
+  const lg=st.qlog||[];
+  lg.forEach((e,i)=>{L.push("### "+(i+1)+". "+e.q,"");(e.o||[]).forEach((t,j)=>L.push(e.p.indexOf(j)>=0?"- **"+QXK[j]+") "+t+"** ✓":"- "+QXK[j]+") "+t));
+    L.push("","الاختيار: "+(e.sk?"تجاوز السؤال دون اختيار":e.ab?"لا يوافقه خيار":e.p.map(j=>QXK[j]).join(" و")),"","الملاحظة: "+(e.n?e.n.replace(/\s*\n+\s*/g," / "):"—"),"");});
+  if(!lg.length)L.push("لا سجل للأسئلة في هذه المحاولة، فقد أُجريت قبل هذا الإصدار. الرمز في آخر الملف يحمل أجوبتها.","");
+  L.push("## بطاقات تأكيد النمط","");{let cl=[];try{cl=qxCardsMd(st);}catch(e){}if(cl.length)L.push(...cl);else L.push("لم تُعرض بطاقات في هذه المحاولة.","");}
+  L.push("## رمز النتيجة","","يحمل الأجوبة كلها لمن يراجعها.","","```",code||"","```","");
+  return L.join("\n");}
+async function qxDownload(name,text){
+  try{if(window.claude&&typeof window.claude.use==="function"){const d=await window.claude.use("downloads");if(d){await d.save({filename:name,data:text});return "ok";}}}catch(e){if(e&&/declin|cancel|denied/i.test(String(e.code||e.message||"")))return "no";}
+  try{const a=document.createElement("a");a.href="data:text/markdown;charset=utf-8,"+encodeURIComponent(text);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),4000);return "ok";}catch(e){return "fail";}} /* a data link keeps the file name on a page opened from the device (a blob link there loses it) */
+function qxCopy(text,pre){const sel=()=>{pre.closest("details").open=true;const rg=document.createRange();rg.selectNodeContents(pre);const w=window.getSelection();w.removeAllRanges();w.addRange(rg);return false;};
+  if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(text).then(()=>true,sel);return Promise.resolve(sel());}
+function qxFinal(c){try{
+  const f=S.gender==="f",box=el("div","qxfin");
+  box.appendChild(el("h3",null,f?"تعليقكِ قبل الإرسال":"تعليقك قبل الإرسال"));
+  const by=el("input");by.type="text";by.maxLength=120;by.placeholder=f?"من أجرى الاختبار؟ اسمكِ أو صلتكِ: أنا نفسي، أمّه، زوجته...":"من أجرى الاختبار؟ اسمك أو صلتك: أنا نفسي، أبوه، زوجها...";by.value=S.tby||"";
+  const cm=el("textarea");cm.maxLength=1500;cm.placeholder=f?"تعليقكِ: هل توافق النتيجة ما تعرفينه؟ وما الذي أشكل عليكِ؟ وكيف كان حالكِ وأنتِ تجيبين؟":"تعليقك: هل توافق النتيجة ما تعرفه؟ وما الذي أشكل عليك؟ وكيف كان حالك وأنت تجيب؟";cm.value=S.tcm||"";
+  const refresh=()=>{if(saveBoxEl&&saveBoxEl.dataset.mode==="code"){saveBoxEl.dataset.mode="";paintSave();}};
+  const take=()=>{const a=by.value.trim().slice(0,120),b=cm.value.trim().slice(0,1500);if(a!==(S.tby||"")||b!==(S.tcm||"")){S.tby=a;S.tcm=b;persist();refresh();}};
+  let tm=null;const later=()=>{clearTimeout(tm);tm=setTimeout(take,700);};by.oninput=later;cm.oninput=later;by.onchange=take;cm.onchange=take;
+  box.appendChild(by);box.appendChild(cm);
+  box.appendChild(el("p","note",f?"ثم نزّلي النتيجة ملفاً وأرسليه لصاحب الاختبار، أو انسخيها والصقيها في المحادثة.":"ثم نزّل النتيجة ملفاً وأرسله لصاحب الاختبار، أو انسخها والصقها في المحادثة."));
+  const det=el("details","sec"),sum=el("summary",null,"نص النتيجة"),pre=el("div","qx-md");det.appendChild(sum);det.appendChild(pre);
+  const msg=el("p","note","");
+  const mdNow=()=>{clearTimeout(tm);take();const hide=[box,saveBoxEl,...c.querySelectorAll(".letters")].filter(Boolean),keep=hide.map(x=>x.style.display);hide.forEach(x=>x.style.display="none");let rt="";try{rt=c.innerText.trim();}finally{hide.forEach((x,i)=>x.style.display=keep[i]);}const t=qxMd(S,rt,resultCode(S));pre.textContent=t;return t;};
+  const row=el("div","row"),dl=el("button","btn primary","تنزيل النتيجة ملف md"),cp=el("button","btn",f?"نسخ النتيجة نصاً":"نسخ النتيجة نصاً");dl.type="button";cp.type="button";dl.dataset.qx="md";cp.dataset.qx="copy";
+  dl.onclick=async()=>{const t=mdNow();const r=await qxDownload(qxFname(S),t);msg.textContent=r==="ok"?(f?"نُزّل الملف، فأرسليه لصاحب الاختبار. وإن لم يظهر لكِ فاضغطي «نسخ النتيجة نصاً».":"نُزّل الملف، فأرسله لصاحب الاختبار. وإن لم يظهر لك فاضغط «نسخ النتيجة نصاً»."):(f?"لم يُنزَّل الملف هنا، فانسخي النتيجة والصقيها في المحادثة.":"لم يُنزَّل الملف هنا، فانسخ النتيجة والصقها في المحادثة.");if(r!=="ok")det.open=true;};
+  cp.onclick=()=>{const t=mdNow();qxCopy(t,pre).then(ok=>{msg.textContent=ok?"نُسخت النتيجة.":(f?"حدّدتُ لكِ النص، فانسخيه.":"حدّدتُ لك النص، فانسخه.");});};
+  det.addEventListener("toggle",()=>{if(det.open)mdNow();});
+  row.appendChild(dl);row.appendChild(cp);box.appendChild(row);box.appendChild(msg);box.appendChild(det);
+  c.appendChild(box);}catch(e){}}
+function qxOwnerMd(d,st){try{const box=el("div","card");
+  if(st.tby||st.tcm)box.appendChild(el("p",null,"<b>تعليق من أجرى الاختبار"+(st.tby?" ("+esc(st.tby)+")":"")+":</b> "+esc(st.tcm||"—")));
+  const b=el("button","btn","تنزيل هذه النتيجة ملف md");b.type="button";b.dataset.qx="ownermd";b.onclick=()=>{const big=d.querySelector(".big");qxDownload(qxFname(st),qxMd(st,big?big.textContent.trim():"",resultCode(st)));};box.appendChild(b);d.appendChild(box);}catch(e){}}
 function render(){
   const m=$("main");m.innerHTML="";
   if(isOwner&&!S.trial){renderAdmin(m);return;}
@@ -222,6 +415,7 @@ function render(){
   if(S.mode==="obs"){if(S.phase==="welcome"){renderWelcome(m);return;}if(S.br&&S.br.obs){brObsRender(m);return;}S.phase="welcome";renderWelcome(m);return;} /* describing a child or a spouse/friend from the first screen (user 2026-10-21) */
   if(S.path==="branch"&&S.phase!=="welcome"){brRender(m);return;}
   if(S.status==="done"||S.status==="expired"){renderFinal(m);return;}
+  if(S.phase==="la"){if(S.la){finish0();return;}laRender(m);return;} /* v32 */
   if(S.phase==="welcome")renderWelcome(m);
   else if(S.phase==="questions")renderQuestion(m);
   else if(S.phase==="cards"||S.phase==="cards2")renderCards(m);
@@ -239,7 +433,7 @@ function renderWelcome(m){
   ws.innerHTML="<label>"+BRU.who_label+"</label><div class='seg' id='whoseg'>"+[["self",BRU.who_self],["kid",BRU.who_kid],["obs",BRU.who_obs]].map(([k,t])=>"<button type='button' class='btn"+(who===k?" sel":"")+"' data-who='"+k+"'>"+t+"</button>").join("")+"</div>";
   c.appendChild(ws);
   c.appendChild(el("p",null,esc(who==="kid"?brG(BRU.kid_intro):who==="obs"?brG(BRU.obs_intro):S.path==="branch"?brG(BRU.intro):S.path==="typed"?tyIntro():gtext(COMMON_INTRO))));
-  c.appendChild(el("p","note",desc?brG(BRU.desc_note):T("window_note")));
+  c.appendChild(el("p","note",desc?brG(BRU.desc_note):T("window_note")));if(!desc)c.appendChild(qxRules()); /* v32 */
   const f=el("div",null);f.style.display="grid";f.style.gap="8px";
   f.innerHTML=(desc?"":"<label for='age'>"+T("age_label")+"</label><input id='age' type='number' inputmode='numeric' min='8' max='99' placeholder='مثال: 24'>")+(who==="kid"?"":"<label>"+(desc?BRU.you_label:T("gender_label"))+"</label><div class='seg'><button type='button' class='btn' id='gm'>ذكر</button><button type='button' class='btn' id='gf'>أنثى</button></div>")+(S.path==="branch"||desc?"":"<label>"+T("days_label")+"</label><div class='seg' id='dayseg' style='display:grid;gap:8px'>"+daysOpts().map((t,i)=>"<button type='button' class='btn"+((S.days||[]).indexOf(i)>=0?" sel":"")+"' data-day='"+i+"' style='text-align:start'>"+t+"</button>").join("")+"</div><div class='note'>"+T("days_hint")+"</div>")+"<label for='nm'>"+T("name_label")+"</label><input id='nm' type='text' maxlength='60'><div id='ageMsg' class='note'></div>";
   f.querySelectorAll("[data-day]").forEach(bt=>bt.onclick=()=>{const i=parseInt(bt.dataset.day,10),d=S.days=S.days||[],k=d.indexOf(i);if(k>=0)d.splice(k,1);else{if(d.length>=2)d.shift();d.push(i);}f.querySelectorAll("[data-day]").forEach(x=>x.classList.toggle("sel",d.indexOf(parseInt(x.dataset.day,10))>=0));applyDays(S);persist();}); /* the days question replaces the illness field (his order 2026-10-22: the talk is about stress in general, not only illness); up to two descriptions */
@@ -296,7 +490,7 @@ function renderQuestion(m){
     b.onclick=()=>{abst=false;ab.classList.remove("sel");const k=chosen.indexOf(oi);if(k>=0)chosen.splice(k,1);else{if(chosen.length>=2)chosen.shift();chosen.push(oi);}[...opts.children].forEach((x,j)=>x.classList.toggle("sel",chosen.indexOf(j)>=0));next.disabled=!chosen.length;hint.textContent=chosen.length===2?T("two_picked"):T("two_hint");};opts.appendChild(b);});
   c.appendChild(opts);ab.onclick=()=>{abst=!abst;chosen=[];[...opts.children].forEach(x=>x.classList.remove("sel"));ab.classList.toggle("sel",abst);next.disabled=!abst;hint.textContent=abst?T("abst_hint"):T("two_hint");if(abst)ta.focus();};c.appendChild(ab);c.appendChild(hint);
   const ta=el("textarea");ta.placeholder=T("note_ph");ta.id="note"+i;c.appendChild(ta);
-  next.onclick=()=>{if(!chosen.length&&!abst)return;const nt=ta.value.trim().slice(0,600);const pr=brParseTwo(nt,q.o.length);
+  next.onclick=()=>{if(!chosen.length&&!abst)return;const nt=ta.value.trim().slice(0,1500);const pr=brParseTwo(nt,q.o.length);
     if(pr&&!abst){if(!chosen.length)chosen=pr;else if(chosen.length===1&&pr.indexOf(chosen[0])>=0)chosen=[chosen[0],pr.find(x=>x!==chosen[0])];} /* «بين ب و ج» in the note counts as two options (2026-10-20) */
     S.answers.push(abst?null:chosen[0]);S.answers2=S.answers2||[];S.answers2[i]=(!abst&&chosen.length===2)?chosen[1]:null;S.notes[i]=nt;persist();render();window.scrollTo({top:0});}; /* two options (user 2026-10-20): the first is the answer, the second marks the letter faint when it differs */
   c.appendChild(next);
@@ -312,7 +506,7 @@ function renderCards(m){
   const pending=set.cards.filter(x=>!(x.id in S.cards));
   const c=el("div","card");
   c.appendChild(el("div","step","بطاقات: "+(set.cards.length-pending.length)+" من "+set.cards.length));
-  c.appendChild(el("p","note",T(round===2?"cards2_intro":"cards_intro")));
+  c.appendChild(el("p","note",T(round===2?"cards2_intro":"cards_intro")));c.appendChild(el("p","note qx-cn",qxCardLine()));
   const wrap=el("div","cards");
   set.cards.forEach(mk=>{const d=el("div","mark"+(S.cards[mk.id]===true?" yes":S.cards[mk.id]===false?" no":""));
     d.appendChild(el("div",null,esc(mk.t)));
@@ -320,7 +514,7 @@ function renderCards(m){
     const y=el("button","btn"+(S.cards[mk.id]===true?" sel":""),T("like"));y.type="button";y.onclick=()=>{S.cards[mk.id]=true;persist();render();};
     const n=el("button","btn"+(S.cards[mk.id]===false?" sel":""),T("unlike"));n.type="button";n.onclick=()=>{S.cards[mk.id]=false;persist();render();};
     yn.appendChild(y);yn.appendChild(n);d.appendChild(yn);
-    const ta=el("textarea");ta.placeholder=T("card_note_ph");ta.value=S.cardNotes[mk.id]||"";ta.onchange=()=>{S.cardNotes[mk.id]=ta.value.trim().slice(0,600);persist();};d.appendChild(ta);
+    const ta=el("textarea");ta.placeholder=T("card_note_ph");ta.value=S.cardNotes[mk.id]||"";ta.oninput=()=>{S.cardNotes[mk.id]=ta.value.trim().slice(0,1500);};ta.onchange=()=>{S.cardNotes[mk.id]=ta.value.trim().slice(0,1500);persist();};d.appendChild(ta);
     wrap.appendChild(d);});
   c.appendChild(wrap);
   const done=el("button","btn primary",T("next"));done.type="button";done.disabled=pending.length>0;
@@ -343,6 +537,7 @@ function renderFollow(m){
   const raw=S.followOrder.filter(id=>!(id in S.follow)),pending=S.path==="typed"?typedPrune(S,raw):raw;
   if(!pending.length){
     if(S.path==="typed"){typedAfterSettle();return;}
+    if(!S.lean&&!compute(S).type)S.lean=1; /* v31 */
     const r=compute(S);const now=r.type+"|"+r.at+"|"+r.coat;
     if(S.typeBefore&&now!==S.typeBefore&&r.type&&CARDS[r.type]&&!(S.cardSets||[]).some(s=>s&&s.round===2)){S.phase="cards2";persist();render();window.scrollTo({top:0});return;}
     finish();return;
@@ -350,15 +545,20 @@ function renderFollow(m){
   const id=pending[0],f=followOf(id,S);
   const c=el("div","card");
   c.appendChild(el("div","step",T("refine_step")+" ("+(S.followOrder.length-raw.length+1)+" من "+(S.followOrder.length-raw.length+pending.length)+")"));
-  c.appendChild(el("div","qtext",esc(f.q)));
-  const opts=el("div","opts");
-  f.o.forEach((o,oi)=>{const b=el("button","opt");b.type="button";b.innerHTML="<span class='k'>"+K[oi]+"</span><span class='t'>"+esc(o[0])+"</span>";b.onclick=()=>{S.follow[id]=oi;persist();render();window.scrollTo({top:0});};opts.appendChild(b);});
-  c.appendChild(opts);m.appendChild(c);
+  c.appendChild(el("div","qtext",esc(f.q)));c.dataset.qid="f:"+id;c.dataset.qxf="1";
+  const opts=el("div","opts");let pick=null; /* v30: a tap only selects; «التالي» answers (a tester tapped by mistake expecting two picks, 2026-11-29) */
+  const next=el("button","btn primary",T("next"));next.type="button";next.disabled=true;
+  f.o.forEach((o,oi)=>{const b=el("button","opt");b.type="button";b.innerHTML="<span class='k'>"+K[oi]+"</span><span class='t'>"+esc(o[0])+"</span>";b.onclick=()=>{pick=pick===oi?null:oi;[...opts.children].forEach((x,j)=>x.classList.toggle("sel",j===pick));next.disabled=pick===null;};opts.appendChild(b);});
+  c.appendChild(opts);c.appendChild(el("p","note",T("one_hint")));
+  const fta=el("textarea");fta.id="fnote"+id;fta.value=(S.fnotes&&S.fnotes[id])||"";c.appendChild(fta);
+  next.onclick=()=>{if(pick===null)return;const oi=pick;const nt=fta.value.trim().slice(0,1500);S.fnotes=S.fnotes||{};if(nt)S.fnotes[id]=nt;else delete S.fnotes[id];try{qxPush(qxEntry(c,[oi],false,false,nt));}catch(e){}S.follow[id]=oi;persist();render();window.scrollTo({top:0});};
+  c.appendChild(next);m.appendChild(c);
 }
-function finish(){S.status="done";S.submittedAt=Date.now();S.phase="finish";if(timerId)clearInterval(timerId);$("timerBar").classList.add("hide");persist();render();window.scrollTo({top:0});}
-function resultCode(st){const g=st.gender||"m";const slim={v:st.version,g:st.gender,a:st.answers,a2:st.answers2||[],n:st.notes,f:st.follow,c:st.cards,cn:st.cardNotes,cs:(st.cardSets||[]).filter(Boolean).map(s=>{return {round:s.round,type:s.type,at:s.at,coat:s.coat,coat2:s.coat2||undefined,cards:s.cards.map(x=>{const o={id:x.id,dim:x.dim};const ft=cardTextFor(s.type,s.at,s.coat,g,s.round,s.coat2,x.id);if(x.t&&ft!==x.t)o.t=x.t; /* a card text travels in the code only when it differs from today's card (an attempt made on an older card version) */ return o;})};}),s:st.status,o:st.openedAt,d:st.submittedAt,nm:st.name,ag:st.age};if(st.trial)slim.tr=1;if(st.ill!=null)slim.il=st.ill;if(st.days&&st.days.length)slim.dy=st.days;if(st.path==="branch"){slim.pa="b";slim.lv=st.level||1;slim.br=brSlim(st.br);}else if(st.br&&(st.br.obs||(st.br.arch&&st.br.arch.length)))slim.br=brSlim(st.br); /* v25: a description made on the classic or typed path travels too (it was dropped before) */if(st.mode==="obs")slim.md=1;if(st.path==="typed"){slim.pa="t";slim.ak=st.askedQ||[];if(st.tl)slim.tl=st.tl;if(st.sA)slim.sa=1;if(st.sB)slim.sb=1;if(st.cardsDone)slim.cd=1;if(st.retail)slim.rt=1;}return "ن-"+btoa(unescape(encodeURIComponent(JSON.stringify(slim)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
+function finish(){if(laNeed()){S.phase="la";persist();render();window.scrollTo({top:0});return;}finish0();} /* v32 */
+function finish0(){S.status="done";S.submittedAt=Date.now();S.phase="finish";if(timerId)clearInterval(timerId);$("timerBar").classList.add("hide");persist();render();window.scrollTo({top:0});}
+function resultCode(st){const g=st.gender||"m";const slim={v:st.version,g:st.gender,a:st.answers,a2:st.answers2||[],n:st.notes,f:st.follow,c:st.cards,cn:st.cardNotes,cs:(st.cardSets||[]).filter(Boolean).map(s=>{return {round:s.round,type:s.type,at:s.at,coat:s.coat,coat2:s.coat2||undefined,cards:s.cards.map(x=>{const o={id:x.id,dim:x.dim};const ft=cardTextFor(s.type,s.at,s.coat,g,s.round,s.coat2,x.id);if(x.t&&ft!==x.t)o.t=x.t; /* a card text travels in the code only when it differs from today's card (an attempt made on an older card version) */ return o;})};}),s:st.status,o:st.openedAt,d:st.submittedAt,nm:st.name,ag:st.age};if(st.trial)slim.tr=1;if(st.tcm)slim.cm=st.tcm;if(st.tby)slim.by=st.tby;if(st.fnotes&&Object.keys(st.fnotes).length)slim.fn=st.fnotes;if(st.ill!=null)slim.il=st.ill;if(st.days&&st.days.length)slim.dy=st.days;if(st.path==="branch"){slim.pa="b";slim.lv=st.level||1;slim.br=brSlim(st.br);}else if(st.br&&(st.br.obs||(st.br.arch&&st.br.arch.length)))slim.br=brSlim(st.br); /* v25: a description made on the classic or typed path travels too (it was dropped before) */if(st.la)slim.la=st.la;if(st.mode==="obs")slim.md=1;if(st.path==="typed"){slim.pa="t";slim.ak=st.askedQ||[];if(st.tl)slim.tl=st.tl;if(st.sA)slim.sa=1;if(st.sB)slim.sb=1;if(st.cardsDone)slim.cd=1;if(st.retail)slim.rt=1;}return "ن-"+btoa(unescape(encodeURIComponent(JSON.stringify(slim)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
 function decodeCode(s){const st=decodeCode0(s);return st&&ENV.clean?ENV.clean(st):st;}
-function decodeCode0(s){try{s=String(s||"").replace(/\s+/g,"");const mm=s.match(/ن-([A-Za-z0-9_\-]+)/);s=mm?mm[1]:s;s=s.replace(/-/g,"+").replace(/_/g,"/");const j=JSON.parse(decodeURIComponent(escape(atob(s))));const st=Object.assign(blank(),{version:j.v,gender:j.g||"m",answers:j.a||[],answers2:j.a2||[],notes:j.n||[],follow:j.f||{},cards:j.c||{},cardNotes:j.cn||{},cardSets:(j.cs||[]).filter(Boolean).map(s=>({round:s.round,type:s.type,at:s.at,coat:s.coat,coat2:s.coat2||null,cards:s.cards.map(x=>{const ft=cardTextFor(s.type,s.at,s.coat,j.g||"m",s.round,s.coat2,x.id);return {id:x.id,dim:x.dim,t:x.t?x.t:(ft||"")};})})),status:j.s,openedAt:j.o,submittedAt:j.d,name:j.nm||"",age:j.ag,trial:!!j.tr,ill:j.il==null?null:j.il,days:j.dy||null,state:j.dy?daysInfo(j.dy).state:"normal",path:j.pa==="b"?"branch":j.pa==="t"?"typed":"classic",level:j.lv||1,br:j.br?brUnslim(j.br):null,phase:j.pa==="b"?"branch":"welcome"});if(j.pa==="t"){st.askedQ=j.ak||[];st.tl=j.tl||null;st.sA=!!j.sa;st.sB=!!j.sb;st.cardsDone=!!j.cd;st.retail=j.rt||0;}if(j.md){st.mode="obs";st.who=st.br&&st.br.obs&&st.br.obs.kid?"kid":"obs";st.phase=st.br&&st.br.obs?"observer":"welcome";}return st;}catch(e){return null;}}
+function decodeCode0(s){try{s=String(s||"").replace(/\s+/g,"");const mm=s.match(/ن-([A-Za-z0-9_\-]+)/);s=mm?mm[1]:s;s=s.replace(/-/g,"+").replace(/_/g,"/");const j=JSON.parse(decodeURIComponent(escape(atob(s))));const st=Object.assign(blank(),{version:j.v,gender:j.g||"m",answers:j.a||[],answers2:j.a2||[],notes:j.n||[],follow:j.f||{},cards:j.c||{},cardNotes:j.cn||{},cardSets:(j.cs||[]).filter(Boolean).map(s=>({round:s.round,type:s.type,at:s.at,coat:s.coat,coat2:s.coat2||null,cards:s.cards.map(x=>{const ft=cardTextFor(s.type,s.at,s.coat,j.g||"m",s.round,s.coat2,x.id);return {id:x.id,dim:x.dim,t:x.t?x.t:(ft||"")};})})),status:j.s,openedAt:j.o,submittedAt:j.d,name:j.nm||"",age:j.ag,trial:!!j.tr,tcm:j.cm||"",tby:j.by||"",fnotes:j.fn||{},ill:j.il==null?null:j.il,days:j.dy||null,state:j.dy?daysInfo(j.dy).state:"normal",path:j.pa==="b"?"branch":j.pa==="t"?"typed":"classic",level:j.lv||1,br:j.br?brUnslim(j.br):null,phase:j.pa==="b"?"branch":"welcome"});if(j.pa==="t"){st.askedQ=j.ak||[];st.tl=j.tl||null;st.sA=!!j.sa;st.sB=!!j.sb;st.cardsDone=!!j.cd;st.retail=j.rt||0;}if(j.la)st.la=j.la;if(j.md){st.mode="obs";st.who=st.br&&st.br.obs&&st.br.obs.kid?"kid":"obs";st.phase=st.br&&st.br.obs?"observer":"welcome";}return st;}catch(e){return null;}}
 function renderFinal(m){
   const c=el("div","card accent"),r=compute(S);
   if(S.status==="expired"){c.appendChild(el("h2",null,T("expired_title")));c.appendChild(el("p",null,T("expired_text")));}
@@ -368,15 +568,17 @@ function renderFinal(m){
     c.appendChild(el("div",null,lettersBlock(r,S)));
     c.appendChild(el("div","big",r.code));
     c.appendChild(el("p",null,esc(typeLine(r,S))));
+    if(r.sure)c.appendChild(el("p","qx-sure","<b>"+T("sure_lab")+": "+r.sure+".</b> "+T(r.sure==="عالية"?"sure_hi":r.sure==="متوسطة"?"sure_mid":"sure_lo"))); /* v31 */
+    if(r.la&&laNote(r.la))c.appendChild(el("p","note",esc(laNote(r.la)))); /* v32 */
     if(S.ill>0)c.appendChild(el("p","note",T("ill_note")));
     if(S.path!=="branch"&&(S.state==="stressed"||S.state==="collapsed"))c.appendChild(el("p","note",T("stress_note")));
     if(DESC[r.type])c.appendChild(el("p",null,esc(gtext(DESC[r.type]))));
     if(S.path==="typed")typedFinal(c,r);
     if(typeof brWhoLine==="function")c.appendChild(el("p","note",esc(brWhoLine(r.type,S.gender==="f"))));
-    if(r.weakList.length)c.appendChild(el("p","note",T("still_faint")));
+    if(r.leaned&&r.leaned.length)c.appendChild(el("p","note",T("lean_note")));else if(r.weakList.length)c.appendChild(el("p","note",T("still_faint")));
     c.appendChild(el("p","note",T("first_reading")));
   }else if(S.status!=="expired"){if(r.letters&&(r.letters.e||r.letters.n||r.letters.f||r.letters.j))c.appendChild(el("div",null,lettersBlock(r,S)));if(r.weakList.length)c.appendChild(el("p","note",T("still_faint")));c.appendChild(el("p",null,T("full_reading")));} /* no type yet (v23): the letters that are known, the faint ones marked */
-  const sb=el("div","savebox");c.appendChild(sb);saveBoxEl=sb;
+  qxFinal(c);const sb=el("div","savebox");c.appendChild(sb);saveBoxEl=sb;
   m.appendChild(c);
   paintSave();
   if(show){
@@ -415,7 +617,7 @@ function paintResults(){
   const L=$("resList");if(!L)return;L.innerHTML="";
   if(!resultsCache.length){L.appendChild(el("div","note","لا نتائج بعد."));return;}
   resultsCache.slice().sort((a,b)=>((b.data.submittedAt||b.data.openedAt||0)-(a.data.submittedAt||a.data.openedAt||0))).forEach(d=>{const st=Object.assign(blank(),d.data),r=compute(st);
-    const it=el("div","item");it.innerHTML="<div><b>"+esc(st.name||"بلا اسم")+"</b> <span class='chip "+(st.status==="done"?"ok":st.status==="expired"?"warn":"")+"'>"+(st.status==="done"?"مكتمل":st.status==="expired"?"انتهى وقته":"جارٍ")+"</span> "+(st.trial?"<span class='chip warn'>من جهازك</span>":"")+(st.viaCode?" <span class='chip'>برمز</span>":"")+(st.path==="branch"?" <span class='chip ok'>متفرّع</span>":"")+(st.path==="typed"?" <span class='chip ok'>بكلمات النمط</span>":"")+(st.mode==="obs"?" <span class='chip'>وصف من الشاشة الأولى</span>":"")+(st.archivedFrom?" <span class='chip warn'>نتيجة سابقة (أُعيد فتح الاختبار بعدها)</span>":"")+(st.reopened&&!st.openedAt?" <span class='chip ok'>أُعيد فتحه، ينتظر أن يبدأ</span>":"")+(st.br&&st.br.obs&&st.br.obs.done?" <span class='chip ok'>"+esc((st.br.obs.title||"وصف")+": "+(st.br.obs.code||""))+"</span>":"")+(st.ill>0?" <span class='chip warn'>مؤقتة: "+(st.ill===2?"مرض شديد":"مرض أو علاج")+"</span>":"")+(st.path!=="branch"&&(st.state==="stressed"||st.state==="collapsed")?" <span class='chip warn'>"+(st.state==="collapsed"?"فترة لا يعرف نفسه فيها":"أيام ثقيلة")+"</span>":"")+"</div><div class='m'>"+(st.submittedAt?new Date(st.submittedAt).toLocaleString("ar-SA"):st.openedAt?new Date(st.openedAt).toLocaleString("ar-SA"):"")+" · "+(st.gender==="f"?"أنثى":"ذكر")+(st.age?" · "+st.age+" سنة":"")+" · نسخة "+esc(st.version||"—")+" · الأجوبة: "+(st.answers||[]).map((a,i)=>tAsked(st,i)?(a==null?"—":K[a]):"").filter(x=>x!=="").join(" ")+(r.code?" · <span class='code'>"+r.code+"</span> ("+r.strength+")":"")+"</div>";
+    const it=el("div","item");it.innerHTML="<div><b>"+esc(st.name||"بلا اسم")+"</b> <span class='chip "+(st.status==="done"?"ok":st.status==="expired"?"warn":"")+"'>"+(st.status==="done"?"مكتمل":st.status==="expired"?"انتهى وقته":"جارٍ")+"</span> "+(st.trial?"<span class='chip warn'>من جهازك</span>":"")+(st.viaCode?" <span class='chip'>برمز</span>":"")+(st.path==="branch"?" <span class='chip ok'>متفرّع</span>":"")+(st.path==="typed"?" <span class='chip ok'>بكلمات النمط</span>":"")+(st.mode==="obs"?" <span class='chip'>وصف من الشاشة الأولى</span>":"")+(st.archivedFrom?" <span class='chip warn'>نتيجة سابقة (أُعيد فتح الاختبار بعدها)</span>":"")+(st.reopened&&!st.openedAt?" <span class='chip ok'>أُعيد فتحه، ينتظر أن يبدأ</span>":"")+(st.br&&st.br.obs&&st.br.obs.done?" <span class='chip ok'>"+esc((st.br.obs.title||"وصف")+": "+(st.br.obs.code||""))+"</span>":"")+(st.ill>0?" <span class='chip warn'>مؤقتة: "+(st.ill===2?"مرض شديد":"مرض أو علاج")+"</span>":"")+(st.path!=="branch"&&(st.state==="stressed"||st.state==="collapsed")?" <span class='chip warn'>"+(st.state==="collapsed"?"فترة لا يعرف نفسه فيها":"أيام ثقيلة")+"</span>":"")+"</div><div class='m'>"+(st.submittedAt?new Date(st.submittedAt).toLocaleString("ar-SA"):st.openedAt?new Date(st.openedAt).toLocaleString("ar-SA"):"")+" · "+(st.gender==="f"?"أنثى":"ذكر")+(st.age?" · "+st.age+" سنة":"")+" · نسخة "+esc(st.version||"—")+" · الأجوبة: "+(st.answers||[]).map((a,i)=>tAsked(st,i)?(a==null?"—":K[a]):"").filter(x=>x!=="").join(" ")+(r.code?" · <span class='code'>"+r.code+"</span> (الجزم "+(r.sure||r.strength)+")":"")+"</div>";
     it.onclick=()=>showDetail(st,st.name||d.id,d.id);L.appendChild(it);});
 }
 function reopenable(id,st){return !!(db&&isOwner&&id&&!/^(trial_|code_)/.test(id)&&id.indexOf("__old_")<0&&!st.archivedFrom);}
@@ -436,12 +638,12 @@ function addReopen(d,st,id){if(!reopenable(id,st))return;const box=el("div","car
       msg.textContent="تم. قل له أن يفتح الرابط مرة أخرى (أو يُحدّث الصفحة)؛ يجد اسمه وجنسه وعمره محفوظة، ويبدأ بالمسار المعتمد الآن.";yes.remove();no.remove();};
     box.appendChild(yes);box.appendChild(no);};
   box.appendChild(b);box.appendChild(msg);d.appendChild(box);}
-function showDetail(st,title,id){showDetail0(st,title);const d=$("detail");if(d)addReopen(d,st,id);}
+function showDetail(st,title,id){showDetail0(st,title);const d=$("detail");if(d){addReopen(d,st,id);qxOwnerMd(d,st);}}
 function showDetail0(st,title){
   const d=$("detail");if(!d)return;const r=compute(st);
   if(st.br&&(st.path==="branch"||st.mode==="obs")){d.innerHTML="<div class='card'><h3>قراءة: "+esc(title)+"</h3><p class='note'>"+(st.gender==="f"?"أنثى":"ذكر")+(st.age?"، "+st.age+" سنة":"")+"</p></div>"+brDetail(st)+"<details class='sec'><summary>رمز هذه النتيجة</summary><div class='codebox'>"+esc(resultCode(st))+"</div></details>";d.scrollIntoView({behavior:"smooth"});return;}
   let h="<div class='card'><h3>قراءة: "+esc(title)+"</h3>";
-  h+="<div class='big'>"+(r.code||"غير مكتمل")+"</div>"+lettersBlock(r,st)+"<div class='row'><span class='chip "+(r.strength==="قوية"?"ok":r.strength==="مرجّحة"?"warn":"bad")+"'>"+r.strength+"</span>";
+  h+="<div class='big'>"+(r.code||"غير مكتمل")+"</div>"+lettersBlock(r,st)+"<div class='row'><span class='chip "+(r.sure?(r.sure==="عالية"?"ok":r.sure==="متوسطة"?"warn":"bad"):(r.strength==="قوية"?"ok":r.strength==="مرجّحة"?"warn":"bad"))+"'>"+(r.sure?"درجة الجزم: "+r.sure:r.strength)+"</span>"+((r.leaned&&r.leaned.length)?"<span class='chip bad'>رُجّح بلا حسم: "+r.leaned.map(x=>esc(LET[x.x])).join("، ")+"</span>":"")+((r.la&&r.la.k)?"<span class='chip "+(r.la.k==="confirm"?"ok":r.la.k==="switch"?"warn":r.la.k==="down"?"bad":"")+"' title='"+esc(laLine(r.la))+"'>فحص الشبيه: "+(r.la.k==="switch"?"حُوّل من "+r.la.R:r.la.k==="confirm"?"ثبت":r.la.k==="down"?"لم يوافق":"بلا أثر")+"</span>":""); /* v32 */
   if(r.type)h+="<span class='chip'>"+SOC[r.type]+"، كوادرا "+QUADRA[r.type]+"</span><span class='chip'>"+FN[STACK[r.type][0]]+" "+STACK[r.type][0]+" ثم "+FN[STACK[r.type][1]]+" "+STACK[r.type][1]+"</span>";
   h+="<span class='chip'>"+(st.gender==="f"?"أنثى":"ذكر")+(st.age?"، "+st.age+" سنة":"")+"</span></div>";
   if(r.weakList.length)h+="<p><span class='chip warn'>حروف باهتة</span> "+r.weakList.map(x=>esc(DIMNAME[x])+": "+esc((r.why[x]||[]).join("؛ "))).join(" | ")+"</p>";
@@ -478,14 +680,14 @@ function brQ(id){ /* a bank item in the answerer's gender */
 }
 function brBlank(){return {ans:{},ans2:{},order:[],notes:{},cards:{},cardList:null,cardsDone:false,swapped:false,swapAfterCards:false,obs:null};} /* ans2: the second option where two were chosen (user 2026-10-20) */
 /* the result code carries the branch state without the card texts; the card list is rebuilt from the answers */
-function brSlim(b){if(!b)return null;const o={a:b.ans,a2:b.ans2||{},o:b.order,n:b.notes,c:b.cards,cd:b.cardsDone?1:0,sw:b.swapped||0,sf:b.swapFrom||0,sa:b.swapAfterCards?1:0,le:b.lastExtra||0};
+function brSlim(b){if(!b)return null;const o={a:b.ans,a2:b.ans2||{},o:b.order,n:b.notes,c:b.cards,cd:b.cardsDone?1:0,sw:b.swapped||0,sf:b.swapFrom||0,sa:b.swapAfterCards?1:0,le:b.lastExtra||0};if(b.cardNotes&&Object.keys(b.cardNotes).filter(k=>b.cardNotes[k]).length)o.cn=b.cardNotes;
   if(b.obs)o.ob=brSlimObs(b.obs);
   if(b.arch&&b.arch.length)o.ar=b.arch.map(brSlimObs);
   return o;}
 function brSlimObs(q){return {op:q.open?1:0,a:q.ans,s:q.seq,r:q.role,rl:q.rel||0,rt:q.relTxt||0,sx:q.self||0,g:q.og,ag:q.age,w:q.worst||0,v:q.val,sw:q.swapped||0,sf:q.swapFrom||0,d:q.done?1:0,a2:q.ans2||0,nt:q.notes||0,T:q.T||0,V:q.V||0,at:q.at||0,c:q.conf||0,t:q.title||"",k:q.code||"",nm:q.nomatch?1:0,m:q.mt?[q.mt.T,q.mt.at||0,q.mt.ill||0,q.mt.coat||0]:0,kd:q.kid?1:0,fn:q.fn||0,bn:q.band||0,co:q.coat||0,cos:q.coats||0};}
 function brUnslimObs(q){return {open:!!q.op,ans:q.a||{},seq:q.s||[],role:q.r||null,rel:q.rl||null,relTxt:q.rt||"",self:q.sx||null,og:q.g||null,age:q.ag||null,worst:q.w||null,val:q.v||{},swapped:q.sw||null,swapFrom:q.sf||null,done:!!q.d,ans2:q.a2||{},notes:q.nt||{},T:q.T||null,V:q.V||null,at:q.at||null,conf:q.c||null,title:q.t||"",code:q.k||"",nomatch:!!q.nm,mt:q.m?{T:q.m[0],at:q.m[1]||null,ill:q.m[2]||0,coat:q.m[3]||null}:null,kid:!!q.kd,fn:q.fn||null,band:q.bn||null,coat:q.co||null,coats:q.cos||null};}
 function brUnslim(o){if(!o)return null;if(o.ans)return o; /* a code from before the slimming carried the whole state */
-  const b=brBlank();b.ans=o.a||{};b.ans2=o.a2||{};b.order=o.o||[];b.notes=o.n||{};b.cards=o.c||{};b.cardsDone=!!o.cd;b.swapped=o.sw||false;b.swapFrom=o.sf||null;b.swapAfterCards=!!o.sa;b.lastExtra=o.le||null;
+  const b=brBlank();b.ans=o.a||{};b.ans2=o.a2||{};b.order=o.o||[];b.notes=o.n||{};b.cards=o.c||{};b.cardsDone=!!o.cd;b.swapped=o.sw||false;b.swapFrom=o.sf||null;b.swapAfterCards=!!o.sa;b.lastExtra=o.le||null;b.cardNotes=o.cn||{};
   if(o.ob)b.obs=brUnslimObs(o.ob);
   if(o.ar)b.arch=o.ar.map(brUnslimObs);
   return b;}
@@ -696,11 +898,11 @@ function brQuestion(m,step){
       [...opts.children].forEach((x,j)=>x.classList.toggle("sel",chosen.indexOf(j)>=0));next.disabled=!chosen.length;if(allowTwo)hint.textContent=chosen.length===2?brG(BRU.two_picked):brG(BRU.two_hint);};opts.appendChild(bt);});
   c.appendChild(opts);if(allowAbst){ab.onclick=()=>{abst=!abst;chosen=[];[...opts.children].forEach(x=>x.classList.remove("sel"));ab.classList.toggle("sel",abst);next.disabled=!abst;hint.textContent=abst?brG(BRU.abst_hint):brG(BRU.two_hint);if(abst)ta.focus();};c.appendChild(ab);}if(allowTwo)c.appendChild(hint);
   const ta=el("textarea");ta.placeholder=T("note_ph");c.appendChild(ta);
-  next.onclick=()=>{if(!chosen.length&&!abst)return;const nt0=ta.value.trim().slice(0,600);const pr=allowTwo?brParseTwo(nt0,q.o.length):null;
+  next.onclick=()=>{if(!chosen.length&&!abst)return;const nt0=ta.value.trim().slice(0,1500);const pr=allowTwo?brParseTwo(nt0,q.o.length):null;
     if(pr&&!abst){if(!chosen.length)chosen=pr;else if(chosen.length===1&&pr.indexOf(chosen[0])>=0)chosen=[chosen[0],pr.find(x=>x!==chosen[0])];} /* «بين ب و ج» in the note counts as two options */
     b.ans2=b.ans2||{};if(abst){b.ans[step.q]=-1;delete b.ans2[step.q];}else{b.ans[step.q]=chosen[0];if(chosen.length===2)b.ans2[step.q]=chosen[1];else delete b.ans2[step.q];}b.order.push(step.q);if(step.extra)b.lastExtra=step.q;
     if(step.q==="gate_state"&&brGate(b).ill)S.ill=Math.max(S.ill||0,1); /* the days question carries illness or treatment (2026-10-20): the result is marked temporary as before */
-    const nt=ta.value.trim().slice(0,600);if(nt)b.notes[step.q]=nt;persist();render();window.scrollTo({top:0});};
+    const nt=ta.value.trim().slice(0,1500);if(nt)b.notes[step.q]=nt;persist();render();window.scrollTo({top:0});};
   c.appendChild(next);m.appendChild(c);
 }
 function brCoatQ(m,qi){ /* the classic sixth and eighth questions, unchanged; two coats may be chosen */
@@ -711,13 +913,13 @@ function brCoatQ(m,qi){ /* the classic sixth and eighth questions, unchanged; tw
   const opts=el("div","opts");let chosen=[],abst=false;const next=el("button","btn primary",T("next"));next.type="button";next.disabled=true;
   const hint=el("p","note",brG(BRU.two_hint));const ab=el("button","btn abst",brG(BRU.abst_btn));ab.type="button";ab.dataset.abst="1";
   q.o.forEach((o,oi)=>{const bt=el("button","opt");bt.type="button";bt.innerHTML="<span class='k'>"+K[oi]+"</span><span class='t'>"+esc(o)+"</span>";bt.onclick=()=>{abst=false;ab.classList.remove("sel");const k=chosen.indexOf(oi);if(k>=0)chosen.splice(k,1);else{if(chosen.length>=2)chosen.shift();chosen.push(oi);}[...opts.children].forEach((x,j)=>x.classList.toggle("sel",chosen.indexOf(j)>=0));next.disabled=!chosen.length;hint.textContent=chosen.length===2?brG(BRU.two_picked):brG(BRU.two_hint);};opts.appendChild(bt);});
-  c.appendChild(opts);ab.onclick=()=>{abst=!abst;chosen=[];[...opts.children].forEach(x=>x.classList.remove("sel"));ab.classList.toggle("sel",abst);next.disabled=!abst;hint.textContent=abst?brG(BRU.abst_hint):brG(BRU.two_hint);};c.appendChild(ab);c.appendChild(hint);next.onclick=()=>{if(!chosen.length&&!abst)return;b.ans2=b.ans2||{};if(abst){b.ans[id]=-1;delete b.ans2[id];}else{b.ans[id]=chosen[0];if(chosen.length===2)b.ans2[id]=chosen[1];else delete b.ans2[id];}b.order.push(id);persist();render();window.scrollTo({top:0});};c.appendChild(next);m.appendChild(c);
+  c.appendChild(opts);ab.onclick=()=>{abst=!abst;chosen=[];[...opts.children].forEach(x=>x.classList.remove("sel"));ab.classList.toggle("sel",abst);next.disabled=!abst;hint.textContent=abst?brG(BRU.abst_hint):brG(BRU.two_hint);};c.appendChild(ab);c.appendChild(hint);const ta=el("textarea");ta.placeholder=T("note_ph");ta.id="note"+id;c.appendChild(ta);next.onclick=()=>{if(!chosen.length&&!abst)return;b.ans2=b.ans2||{};b.notes=b.notes||{};{const nt=ta.value.trim().slice(0,1500);if(nt)b.notes[id]=nt;else delete b.notes[id];}if(abst){b.ans[id]=-1;delete b.ans2[id];}else{b.ans[id]=chosen[0];if(chosen.length===2)b.ans2[id]=chosen[1];else delete b.ans2[id];}b.order.push(id);persist();render();window.scrollTo({top:0});};c.appendChild(next);m.appendChild(c);
 }
 function brCards(m){
   const b=S.br,list=b.cardList,pending=list.filter(x=>b.cards[x.id]==null);
   const c=el("div","card");c.dataset.qid="cards";
   c.appendChild(el("div","step","بطاقات: "+(list.length-pending.length)+" من "+list.length));
-  c.appendChild(el("p","note",brG(list.length>2?BRU.cards_doubt:BRU.cards_intro)));
+  c.appendChild(el("p","note",brG(list.length>2?BRU.cards_doubt:BRU.cards_intro)));c.appendChild(el("p","note qx-cn",qxCardLine()));
   const wrap=el("div","cards");
   list.forEach(mk=>{const d=el("div","mark"+(b.cards[mk.id]===true?" yes":b.cards[mk.id]===false?" no":""));d.dataset.cid=mk.id;
     d.appendChild(el("div",null,esc(mk.t)));
@@ -725,7 +927,7 @@ function brCards(m){
     const yn=el("div","yn");
     const y=el("button","btn"+(b.cards[mk.id]===true?" sel":""),T("like"));y.type="button";y.onclick=()=>{b.cards[mk.id]=true;persist();render();};
     const n=el("button","btn"+(b.cards[mk.id]===false?" sel":""),T("unlike"));n.type="button";n.onclick=()=>{b.cards[mk.id]=false;persist();render();};
-    yn.appendChild(y);yn.appendChild(n);d.appendChild(yn);wrap.appendChild(d);});
+    yn.appendChild(y);yn.appendChild(n);d.appendChild(yn);b.cardNotes=b.cardNotes||{};const ta=el("textarea");ta.placeholder=T("card_note_ph");ta.value=b.cardNotes[mk.id]||"";ta.oninput=()=>{b.cardNotes[mk.id]=ta.value.trim().slice(0,1500);};ta.onchange=()=>{b.cardNotes[mk.id]=ta.value.trim().slice(0,1500);persist();};d.appendChild(ta);wrap.appendChild(d);});
   c.appendChild(wrap);
   const done=el("button","btn primary",T("next"));done.type="button";done.disabled=pending.length>0;done.onclick=()=>{if(list.some(x=>b.cards[x.id]==null))return;b.cardsDone=true;persist();render();window.scrollTo({top:0});};
   c.appendChild(done);m.appendChild(c);
@@ -762,7 +964,7 @@ function brFinal(m){
     c.appendChild(el("p","note",BRU.conf+r.conf));
     c.appendChild(el("p","note",T("first_reading")));
   }else if(S.status!=="expired")c.appendChild(el("p",null,T("full_reading")));
-  const sb=el("div","savebox");c.appendChild(sb);saveBoxEl=sb;m.appendChild(c);paintSave();
+  qxFinal(c);const sb=el("div","savebox");c.appendChild(sb);saveBoxEl=sb;m.appendChild(c);paintSave();
   if(r.T&&S.status==="done"){const ob=el("button","btn",brG(BRU.obs_btn));ob.type="button";ob.dataset.act="obs";ob.onclick=()=>{if(b.obs&&b.obs.kid&&b.obs.done){b.arch=b.arch||[];b.arch.push(b.obs);b.obs=null;}b.obs=b.obs||brObsBlank();b.obs.open=true;persist();render();window.scrollTo({top:0});};m.appendChild(ob);}
   if(r.T&&S.status==="done"){const kb=el("button","btn",brG(BRU.kid_btn));kb.type="button";kb.dataset.act="kid";kb.onclick=()=>{if(!(b.obs&&b.obs.kid&&!b.obs.done)){if(b.obs&&b.obs.done){b.arch=b.arch||[];b.arch.push(b.obs);}b.obs=brObsBlank();b.obs.kid=true;b.obs.role="parent";}b.obs.open=true;persist();render();window.scrollTo({top:0});};m.appendChild(kb);}
   (b.arch||[]).forEach(a=>{const d=el("div","card");d.appendChild(el("h3",null,esc(a.title||BRU.kid_arch)));{const cs=brCodeShown(a);if(cs)d.appendChild(el("div","big",cs));}m.appendChild(d);});
@@ -918,7 +1120,7 @@ function brObsQ(m,id){const o=S.br.obs,q=brOQ(id);const c=el("div","card");c.dat
   if(allowAbst){ab.onclick=()=>{abst=!abst;chosen=[];[...opts.children].forEach(x=>x.classList.remove("sel"));ab.classList.toggle("sel",abst);next.disabled=!abst;hint.textContent=abst?brObsStr(o,"abst_hint"):brObsStr(o,"two_hint");if(abst)ta.focus();};c.appendChild(ab);}
   if(allowTwo)c.appendChild(hint);if(!gate)c.appendChild(ta);
   next.onclick=()=>{if(!chosen.length&&!abst)return;o.ans2=o.ans2||{};o.notes=o.notes||{};
-    const nt=gate?"":ta.value.trim().slice(0,600);const pr=allowTwo?brParseTwo(nt,q.o.length):null;
+    const nt=gate?"":ta.value.trim().slice(0,1500);const pr=allowTwo?brParseTwo(nt,q.o.length):null;
     if(pr&&!abst){if(!chosen.length)chosen=pr;else if(chosen.length===1&&pr.indexOf(chosen[0])>=0)chosen=[chosen[0],pr.find(x=>x!==chosen[0])];} /* «بين أ و ب» in the note counts as two options */
     if(abst){o.ans[id]=-1;delete o.ans2[id];}else{o.ans[id]=chosen[0];if(chosen.length===2)o.ans2[id]=chosen[1];else delete o.ans2[id];}
     if(nt)o.notes[id]=nt;else delete o.notes[id];o.seq.push(id);const ch=chosen[0];
@@ -934,7 +1136,7 @@ function brObsAge(m){const o=S.br.obs;const c=el("div","card");c.dataset.qid="oa
 function brObsValidate(m,step){const o=S.br.obs,R=o.kid?null:OBSRES[step.T];const f=o.og==="f";const c=el("div","card accent");c.dataset.qid="val_"+step.validate;
   const txt=o.kid?brKValText(o,step):(step.validate==="then"?R.earlier:R.now);c.appendChild(el("p",null,esc(f?txt.f:txt.m)));
   c.appendChild(el("p","note",step.validate==="then"?(o.kid?(o.age<7?BRU.kid_val_then_a:BRU.kid_val_then_b)[f?"f":"m"]:(f?BRU.obs_validate_then_f:BRU.obs_validate_then)):(f?BRU.obs_validate_now_f:BRU.obs_validate_now)));
-  const row=el("div","seg");[["yes",BRU.yes],["partly",BRU.partly],["no",BRU.no]].forEach(([k,t])=>{const bt=el("button","btn",t);bt.type="button";bt.dataset.val=k;bt.onclick=()=>{o.val[step.validate]=k;persist();render();window.scrollTo({top:0});};row.appendChild(bt);});
+  const vta=el("textarea");vta.placeholder=qxValPh();vta.value=((o.valLog||{})[step.validate]||{}).n||"";c.appendChild(vta);const row=el("div","seg");[["yes",BRU.yes],["partly",BRU.partly],["no",BRU.no]].forEach(([k,t])=>{const bt=el("button","btn",t);bt.type="button";bt.dataset.val=k;bt.onclick=()=>{o.valLog=o.valLog||{};o.valLog[step.validate]={t:(f?txt.f:txt.m),v:k,n:vta.value.trim().slice(0,1500)};o.val[step.validate]=k;persist();render();window.scrollTo({top:0});};row.appendChild(bt);});
   c.appendChild(row);m.appendChild(c);}
 function brOConf(o){const st=brOState(o),vt=st.votes;let c=50;const agree=[vt.D0===st.D?1:0].concat(Object.keys(o.ans).filter(id=>/^oimg_|^ocf_/.test(id)).map(id=>{const ks=brOKeys(o,id);return ks.indexOf(st.D)>=0?1/ks.length:0;})).reduce((a,b)=>a+b,0); /* v27: a doubled pick agrees by half */
   c+=10*Math.min(3,agree);if(st.sv)c+=5*Math.max(-2,Math.min(2,st.sv.T-st.sv.Vn));c-=5*Math.min(3,vt.abst||0); /* v27: each question no option fit is doubt */
@@ -1000,7 +1202,7 @@ function brObsFinal(m){const o=S.br.obs,f=o.og==="f";const c=el("div","card acce
     const rel=brRelation(brSelfType(),(o.mt&&o.mt.T)||o.T);if(rel)c.appendChild(el("p","note",rel)); /* the relation follows his own answer once pasted (2026-10-20) */
     c.appendChild(el("p","note",BRU.conf+o.conf));
     c.appendChild(el("p","note",f?BRU.obs_invite_f:BRU.obs_invite));}
-  const sb=el("div","savebox");c.appendChild(sb);saveBoxEl=sb;m.appendChild(c);paintSave();
+  qxFinal(c);const sb=el("div","savebox");c.appendChild(sb);saveBoxEl=sb;m.appendChild(c);paintSave();
   if(!o.nomatch&&o.T)m.appendChild(brMatchBox(o,f));
   m.appendChild(brBackBtn(o));
   m.appendChild(brMoreBtn(o));}
@@ -1093,7 +1295,7 @@ function brKFinal(m){const o=S.br.obs,f=o.og==="f",g=x=>f?x.f:x.m;const c=el("di
       const mine=brSelfType();if(mine===o.T)c.appendChild(el("p","note",esc(g(BRU.kid_same))));else{const rel=brRelation(mine,o.T);if(rel)c.appendChild(el("p","note",rel));}}
     const sk=o.ans.kgate_state!=null?OBS.kgate_state.key[o.ans.kgate_state]:"normal";if(sk==="stressed"||sk==="collapsed")c.appendChild(el("p","note",esc(g(BRU.kid_state))));
     c.appendChild(el("p","note",BRU.conf+o.conf));c.appendChild(el("p","note",esc(g(BRU.kid_invite))));}
-  const sb=el("div","savebox");c.appendChild(sb);saveBoxEl=sb;m.appendChild(c);paintSave();
+  qxFinal(c);const sb=el("div","savebox");c.appendChild(sb);saveBoxEl=sb;m.appendChild(c);paintSave();
   if(!o.nomatch&&(o.T||o.fn))m.appendChild(brMatchBox(o,f));
   m.appendChild(brMoreBtn(o));
   m.appendChild(brBackBtn(o));}
@@ -1152,7 +1354,7 @@ function brPilotHTML(list){
       h+="<p><b>"+esc(nm)+"</b> ("+arr.length+"): "+esc((r1&&r1.code)||"—")+" ← "+esc((r2&&r2.code)||"—")+((r1&&r2&&r1.code===r2.code)?" <span class='chip ok'>ثابتة</span>":" <span class='chip warn'>تغيّرت</span>")+"<br><span class='note'>الأسئلة التي اختلف جوابها: "+(diff.length?esc(diff.join("، ")):"لا شيء")+"</span></p>";});}
   else h+="<p class='note'>لا إعادات بعد: حين يجيب الشخص نفسه مرتين بالاسم نفسه تظهر هنا الأسئلة التي اختلف جوابها.</p>";
   return h;}
-window.__ikhtibar_debug=()=>({detail:st=>brDetail(st),fm:id=>(typeof followMeta==="function"?followMeta(id):null),nextFollow:()=>{const raw=(S.followOrder||[]).filter(id=>!(id in S.follow));return (S.path==="typed"?typedPrune(S,raw):raw)[0]||null;},splitFor:(letters,d)=>typedSplitFor({letters:letters},d),typed:(typeof typedPlan==="function"&&S.path==="typed")?{plan:typedPlan(S),at:S.tl&&S.tl.t?atState(S):null,coat:S.tl&&S.tl.t?coatState(S):null}:null,TAIL:(typeof TAIL!=="undefined"?TAIL:null),pilot:brPilotHTML,S:JSON.parse(JSON.stringify(S)),result:S.path==="branch"&&S.br?brResult(S.br):null,classic:S.path!=="branch"&&typeof compute==="function"?compute(S):null,obs:S.br&&S.br.obs?brOState(S.br.obs):null,decode:decodeCode,follow:(typeof FOLLOW!=="undefined"?FOLLOW:null),detail:()=>brDetail(S)});
+window.__ikhtibar_debug=()=>({detail:st=>brDetail(st),fm:id=>(typeof followMeta==="function"?followMeta(id):null),nextFollow:()=>{const raw=(S.followOrder||[]).filter(id=>!(id in S.follow));return (S.path==="typed"?typedPrune(S,raw):raw)[0]||null;},splitFor:(letters,d)=>typedSplitFor({letters:letters},d),typed:(typeof typedPlan==="function"&&S.path==="typed")?{plan:typedPlan(S),at:S.tl&&S.tl.t?atState(S):null,coat:S.tl&&S.tl.t?coatState(S):null}:null,TAIL:(typeof TAIL!=="undefined"?TAIL:null),pilot:brPilotHTML,S:JSON.parse(JSON.stringify(S)),result:S.path==="branch"&&S.br?brResult(S.br):null,classic:S.path!=="branch"&&typeof compute==="function"?compute(S):null,obs:S.br&&S.br.obs?brOState(S.br.obs):null,decode:decodeCode,rc:st=>resultCode(st),follow:(typeof FOLLOW!=="undefined"?FOLLOW:null),detail:()=>brDetail(S)});
 
 /* ===================== typed path (v24, 2026-10-26): stability and coat asked in the words of the type the first letters gave =====================
    Flow: generic questions 1-4 and 7 -> (faint letters: reveal + settling, a split question first when one letter is faint) -> stability questions of the type
@@ -1289,11 +1491,12 @@ function typedPlan(st){
   return {k:"end"};
 }
 function typedAfterSettle(){
-  const r=compute(S);
+  let r=compute(S);
   /* a letter that is still faint with settling questions not yet asked (the six-question cap, or generic follow-ups pruned along the way): one more short round, at most twice */
   const more=typedRefine(S,r).filter(id=>S.followOrder.indexOf(id)<0&&!(id in S.follow));
   if(more.length&&(S.moreRounds||0)<2){S.moreRounds=(S.moreRounds||0)+1;S.followOrder=S.followOrder.concat(more);S.phase="refine";persist();render();window.scrollTo({top:0});return;}
   S.moreRounds=0;
+  if(!S.lean&&!r.type){S.lean=1;r=compute(S);} /* v31: no type after the settling rounds: the leaned type, its own tail and cards */
   if(S.cardsDone){S.sB=true;
     if(r.type&&S.tl&&S.tl.t&&r.type!==S.tl.t&&!S.retail){S.retail=1;S.cardsDone=false;typedTl(S,r.type);}} /* the type moved after the cards: its own tail and cards, once */
   else S.sA=true;
@@ -1324,7 +1527,7 @@ function tyChoice(o){
   const ta=el("textarea");ta.placeholder=T("note_ph");ta.id="note"+o.key;
   ab.onclick=()=>{abst=!abst;chosen=[];[...opts.children].forEach(x=>x.classList.remove("sel"));ab.classList.toggle("sel",abst);next.disabled=!abst;hint.textContent=abst?T("abst_hint"):T("two_hint");if(abst)ta.focus();};
   c.appendChild(ab);c.appendChild(hint);c.appendChild(ta);
-  next.onclick=()=>{if(!chosen.length&&!abst)return;const nt=ta.value.trim().slice(0,600);const pr=brParseTwo(nt,o.opts.length);
+  next.onclick=()=>{if(!chosen.length&&!abst)return;const nt=ta.value.trim().slice(0,1500);const pr=brParseTwo(nt,o.opts.length);
     if(pr&&!abst){if(!chosen.length)chosen=pr;else if(chosen.length===1&&pr.indexOf(chosen[0])>=0)chosen=[chosen[0],pr.find(x=>x!==chosen[0])];}
     o.done(abst?[]:chosen,abst,nt);};
   c.appendChild(next);
