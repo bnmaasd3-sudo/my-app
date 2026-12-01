@@ -32,7 +32,8 @@ export function AddReaderForm({ books, lang, dict }: Props) {
       </label>
       <label className="flex flex-col gap-1.5 sm:col-span-2">
         <span className="text-sm">{dict.book}</span>
-        <select name="book" required className={fieldClass} defaultValue={books[0]?.slug}>
+        <select name="book" required className={fieldClass} defaultValue={books[0]?.slug ?? "test-only"}>
+          <option value="test-only">{dict.testOnly}</option>
           {books.map((book) => (
             <option key={book.slug} value={book.slug}>
               {book.title}
@@ -42,7 +43,7 @@ export function AddReaderForm({ books, lang, dict }: Props) {
       </label>
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <button
-          disabled={pending || books.length === 0}
+          disabled={pending}
           className="rounded-full bg-accent px-5 py-2.5 font-heading text-accent-foreground disabled:opacity-60"
         >
           {pending ? dict.adding : dict.add}
@@ -50,9 +51,10 @@ export function AddReaderForm({ books, lang, dict }: Props) {
         <p role="status" className="text-sm text-muted">
           {state.status === "linked" && dict.linked}
           {state.status === "invited" && dict.invited}
+          {state.status === "testInvited" && dict.testInvited}
           {state.mail && ` ${dict.mail[state.mail]}`}
           {state.status === "error" && state.error && dict.errors[state.error]}
-          {books.length === 0 && dict.noBooks}
+          {books.length === 0 && state.status === "idle" && dict.noBooks}
         </p>
       </div>
     </form>
