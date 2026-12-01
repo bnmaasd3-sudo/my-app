@@ -176,6 +176,7 @@
     "testResults": "نتائج الاختبار",
     "noTestResults": "لم يبدأ أحد الاختبار بعد.",
     "openTestResults": "افتح النتائج والتفصيل",
+    "testAttempt": "المحاولة {n}",
     "testStatus": {
       "done": "مكتمل",
       "expired": "انتهى وقته",
