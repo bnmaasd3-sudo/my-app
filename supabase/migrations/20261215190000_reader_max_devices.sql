@@ -109,3 +109,8 @@ begin
 end;
 $$;
 grant execute on function public.admin_set_max_devices(text, integer) to authenticated;
+
+-- Type codes may carry a fourth part (e.g. INFJ-T-H-F for the female edition).
+alter table public.books drop constraint if exists books_type_code_check;
+alter table public.books
+  add constraint books_type_code_check check (type_code ~ '^[A-Z]{4}(-[A-Z]){0,3}$');
