@@ -18,7 +18,7 @@ function typeCodeFrom(raw: string) {
   } catch {
     return null;
   }
-  return /^[A-Z]{4}(-[A-Z]){0,2}$/.test(code) ? code : null;
+  return /^[A-Z]{4}(-[A-Z]){0,3}$/.test(code) ? code : null;
 }
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/type/[code]">): Promise<Metadata> {
