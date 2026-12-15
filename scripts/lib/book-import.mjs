@@ -160,7 +160,7 @@ export const BOOK_KINDS = ["encyclopedia", "novel", "appendix"];
 export function checkBookMeta({ slug, lang, typeCode = null, kind = "encyclopedia" }) {
   if (!/^[a-z0-9-]+$/.test(slug)) throw new Error(`Invalid slug: ${slug}`);
   if (!["ar", "en"].includes(lang)) throw new Error(`Invalid lang: ${lang}`);
-  if (typeCode !== null && !/^[A-Z]{4}(-[A-Z]){0,2}$/.test(typeCode)) throw new Error(`Invalid type: ${typeCode}`);
+  if (typeCode !== null && !/^[A-Z]{4}(-[A-Z]){0,3}$/.test(typeCode)) throw new Error(`Invalid type: ${typeCode}`);
   if (!BOOK_KINDS.includes(kind)) throw new Error(`Invalid kind: ${kind}`);
 }
 
