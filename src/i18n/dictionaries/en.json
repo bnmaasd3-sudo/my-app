@@ -64,7 +64,9 @@
       "appendix": "Appendices"
     },
     "typeSubtitles": {
-      "INFJ-T-H": "Male"
+      "INFJ-T-H": "Male",
+      "INFJ-T-H-F": "Female",
+      "ESFJ-T-H": "Male"
     },
     "typeSubtitleDefault": "Type",
     "install": {

@@ -64,7 +64,9 @@
       "appendix": "الملحقات"
     },
     "typeSubtitles": {
-      "INFJ-T-H": "ذكر"
+      "INFJ-T-H": "ذكر",
+      "INFJ-T-H-F": "أنثى",
+      "ESFJ-T-H": "ذكر"
     },
     "typeSubtitleDefault": "نمط",
     "install": {
